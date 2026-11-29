@@ -1,7 +1,7 @@
 # Actualización diaria de cartas, erratas y precios.
 #
-# Descarga las cartas (galería oficial de Riot + Riftcodex + riftbound.gg), las erratas y los
-# precios de Cardmarket/TCGplayer (riftbound.gg). Como los precios cambian a diario, casi todas las
+# Descarga las cartas (galería oficial de Riot + Riftcodex + riftbound.gg), las erratas, los
+# precios de Cardmarket/TCGplayer (riftbound.gg) y los mazos meta de torneos recientes (riftbound.gg). Como los precios cambian a diario, casi todas las
 # noches hay algo que subir y la app se vuelve a publicar. Si algo
 # ha cambiado lo sube al repositorio, y si hay cartas nuevas recalcula antes el índice de
 # reconocimiento (solo para esas cartas). Después lanza la publicación de la app.
@@ -92,6 +92,13 @@ jobs:
       - name: Recalcular el índice de reconocimiento
         if: steps.diff.outputs.new_cards != '0'
         run: python tools/build_index.py --incremental
+
+      # Mazos meta (web/data/meta.json): los primeros puestos de torneos recientes de riftbound.gg.
+      # Si falla, no para nada: la app sigue con los de ayer.
+      - name: Mazos meta
+        continue-on-error: true
+        timeout-minutes: 30
+        run: python tools/meta_decks.py
 
       - name: Subir cambios
         id: commit

@@ -342,6 +342,19 @@ export async function fetchTradeLists(userId = session?.user.id) {
   return { offer, want };
 }
 
+/**
+ * La colección de otra cuenta, si su perfil es público: [{ card_id, normal, foil }]. Null si el perfil
+ * no es público (o no existe). Más ligero que fetchProfilePage: solo el perfil y las cartas.
+ */
+export async function fetchPublicCollection(userId) {
+  const sb = await getClient();
+  const { data, error } = await sb.from('profiles').select('is_public').eq('id', userId).maybeSingle();
+  if (error) throw new Error(authMessage(error));
+  if (!data?.is_public) return null;
+  const rows = await selectAll(() => sb.from('collection_items').select('card_id,normal,foil').eq('user_id', userId).order('card_id'));
+  return rows.filter((r) => r.normal || r.foil);
+}
+
 /** Pone las copias de cartas de una lista propia: items [{ card_id, foil, quantity }]; con 0 se quita. */
 export async function setTradeListItems(list, items) {
   check(session, 'Inicia sesión para usar los intercambios.');

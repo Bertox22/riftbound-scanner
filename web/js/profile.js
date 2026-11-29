@@ -280,7 +280,7 @@ function render() {
       cloud.username && el('button', { class: 'btn ghost small', onclick: openFriends }, 'Buscar jugadores')),
     header(page),
     !page.own && headToHead(profile),
-    !page.own && isFriend(profile.id) && tradeBox(profile),
+    !page.own && isFriend(profile.id) && tradeBox(profile, collection),
     !page.own && betweenBox(profile),
     ...(stats(matches) ?? []),
     el('h3', { class: 'stats-title', text: decks.length ? `Mazos (${decks.length})` : 'Mazos' }),
@@ -337,12 +337,23 @@ function group(bag) {
 /** ¿Cuánto me falta? Las cartas de este mazo que no tienes en tu colección y lo que costarían. */
 const missingBox = (deck) => missingDetails(missingFor(deck), { okText: '✓ Tienes todas las cartas de este mazo en tu colección.' });
 
-function openDeck(deck) {
-  const dlg = $('#picker-dialog');
+/** Las cartas de un mazo por secciones (Leyenda y Campeón, Principal, Runas, Campos, Sideboard), en solo lectura. */
+export function deckSections(deck) {
   const { byId } = ctx;
   const heads = [byId.get(deck.legend), byId.get(deck.champion)].filter(Boolean).map((c) => [c, 1]);
   const fields = deck.battlefields.map((id) => byId.get(id)).filter(Boolean).map((c) => [c, 1]);
   const section = (title, entries) => entries.length > 0 && [el('h3', { class: 'stats-title', text: title }), cardGrid(entries)];
+  return [
+    section('Leyenda y Campeón', heads),
+    section(`Principal (${sum(deck.main) + (deck.champion ? 1 : 0)})`, group(deck.main)),
+    section(`Runas (${sum(deck.runes)})`, group(deck.runes)),
+    section(`Campos de batalla (${fields.length})`, fields),
+    section(`Sideboard (${sum(deck.sideboard)})`, group(deck.sideboard)),
+  ].flat().filter(Boolean);
+}
+
+function openDeck(deck) {
+  const dlg = $('#picker-dialog');
   const owner = page.profile.username;
   dlg.replaceChildren(...[
     el('div', { class: 'dialog-head' },
@@ -362,12 +373,8 @@ function openDeck(deck) {
       el('button', { class: 'btn ghost small', onclick: () => openTestHand(deck, ctx.byId) }, 'Mano de prueba'),
       el('button', { class: 'btn ghost small', onclick: () => shareDeckImage(deck, ctx.byId, owner) }, 'Compartir imagen'),
       el('button', { class: 'btn ghost small', onclick: () => copyProfileLink(owner, deck.id) }, 'Copiar enlace del mazo')),
-    section('Leyenda y Campeón', heads),
-    section(`Principal (${sum(deck.main) + (deck.champion ? 1 : 0)})`, group(deck.main)),
-    section(`Runas (${sum(deck.runes)})`, group(deck.runes)),
-    section(`Campos de batalla (${fields.length})`, fields),
-    section(`Sideboard (${sum(deck.sideboard)})`, group(deck.sideboard)),
-  ].flat().filter(Boolean));
+    ...deckSections(deck),
+  ].filter(Boolean));
   if (!dlg.open) dlg.showModal();
 }
 
