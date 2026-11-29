@@ -7,6 +7,27 @@ funciona sin conexión.
 
 **App:** https://bertox22.github.io/riftbound-scanner/
 
+**Novedades de la versión 85:** los **filtros de Colección admiten varias opciones a la vez**: por
+ejemplo Furia y Calma en dominio, varios sets, varios tipos o varias rarezas. Dentro de una categoría
+vale cualquiera de las marcadas y entre categorías se cumplen todas (Furia o Calma, y además Rara o
+Épica). En el ordenador cada categoría es un desplegable con casillas; en el móvil, en la hoja de
+«Filtros», las opciones se marcan y desmarcan como chips. Bajo el buscador sale una etiqueta por
+opción marcada, y cada una se quita con su ✕.
+
+**Novedades de la versión 84:** al **proponer un intercambio** a un amigo con el perfil público, en
+«Pido» sale su colección entera (con cuántas tiene de cada una), así que puedes pedirle cualquiera de
+sus cartas, no solo las de su lista. En los dos lados van primero las que encajan con un «Busco» (en
+«Doy», las tuyas que busca; en «Pido», las suyas que buscas), marcadas con ★, y después el resto de
+la A a la Z. Si su perfil no es público, todo sigue como antes y se dice en una línea.
+
+**Novedades de la versión 83:** **Mazos meta** en Mazos: los primeros puestos de los torneos de los
+últimos 30 días (de riftbound.gg, se actualiza cada noche). Arriba, las Leyendas más jugadas con su % y
+sus victorias (tócala para ver solo sus mazos); debajo, cada lista con su puesto, jugador y torneo,
+cuánto tienes de ella y lo que costaría lo que falta. Se busca por carta, jugador o torneo y se ordena
+por fecha, puesto o «los que más tengo». Cada una se ve entera, con «Mano de prueba», «Lo quiero» para lo
+que falta y **«Copiar a mis mazos»** (con el torneo y el enlace en las notas). Además, «¿Qué mazos puedo
+montar?» también compara tu colección con estos mazos de torneo.
+
 **Novedades de la versión 80:** **«¿Qué mazos puedo montar?»** más útil: ya no salen los mazos que
 puedes montar enteros y legales con tus cartas (se dice en una línea cuáles son). En «Sin mazo conocido»
 solo salen las Leyendas de las que tienes la carta de Leyenda o su Campeón, con lo que te falta de los
@@ -115,7 +136,8 @@ en una fila. Los perfiles de los amigos usan el mismo aspecto.
   0 desaparece) y al tocarla se abre una hoja con copias normales y foil, la versión, la ficha y
   "Quitar".
 - **Colección:** filtros por set, tipo (incluido "Campeón", que son las unidades Campeón), dominio y
-  rareza, cantidades normales/foil, exportación a Excel/CSV y copia de seguridad en JSON.
+  rareza, con varias opciones a la vez en cada uno (dentro de un filtro vale cualquiera de las
+  marcadas; entre filtros, todos), cantidades normales/foil, exportación a Excel/CSV y copia de seguridad en JSON.
   - **Sets:** el progreso de cada set (las cartas numeradas del 1 al total impreso, con al menos una
     copia normal o foil; aparte, «con variantes y showcase»). En cada set, lo que falta y su coste en
     Cardmarket, «Ver en la colección» y, con cuenta, «Añadir las N a Busco». Los sets de promos solo
@@ -176,6 +198,13 @@ en una fila. Los perfiles de los amigos usan el mismo aspecto.
     de los cambios aún sin guardar y reparte las partidas del mazo por versión según su fecha, con su
     balance. Hasta 20 versiones. Se sincronizan con la cuenta y se ven igual que el mazo (las notas
     también las ve quien vea el mazo compartido).
+  - **Mazos meta** (botón en «Mis mazos»): los mazos que han quedado arriba en torneos de construido
+    de los últimos 30 días, sacados cada noche de riftbound.gg (top 8 con 32 jugadores o más, top 4 con
+    16 o más, el ganador si hay menos). Las Leyendas más jugadas (% de esos mazos y torneos ganados),
+    filtro por Leyenda, buscador (carta, jugador o torneo) y orden por fecha, puesto o lo que más
+    tienes. Cada mazo dice cuánto tienes y lo que cuesta lo que falta; se ve entero, con «Mano de
+    prueba», y «Copiar a mis mazos» lo pasa a tus mazos con el torneo en las notas. Sin conexión
+    se ven los últimos descargados.
   - Se pueden importar listas de cualquier web (secciones Legend/Champion/Main Deck/Runes/Battlefields
     opcionales: lo que no tenga sección se coloca por tipo de carta) o archivos .txt, CSV y Excel.
 - **Partidas:** al acabar una partida apuntas primero tu mazo y el rival, y después el resto: la
@@ -271,8 +300,10 @@ en una fila. Los perfiles de los amigos usan el mismo aspecto.
   - **Ofrezco / Busco:** marcas las cartas desde la ficha o desde estas listas, y «Ofrecer repetidas»
     añade las copias que pasan de 3 (sin contar runas). Solo las ven tus amigos y no quitan nada de la colección.
   - **Proponer:** desde el perfil de un amigo o desde «Con quién cambiar». Eliges lo que das (de tu
-    colección) y lo que pides (cualquier carta; primero las que encajan), con un mensaje opcional y el
-    valor de cada lado en Cardmarket. Un lado puede ir vacío, para regalar o para pedir.
+    colección; primero las que busca, marcadas con ★) y lo que pides: si su perfil es público, de su
+    colección (primero las que buscas, marcadas con ★, y el resto de la A a la Z); si no, cualquier
+    carta, primero las que ofrece y buscas. Con un mensaje opcional y el valor de cada lado en
+    Cardmarket. Un lado puede ir vacío, para regalar o para pedir.
   - **Bandeja:** quien recibe acepta, rechaza o hace una contraoferta (rechaza la propuesta y abre
     otra al revés); quien propone puede cancelar. Un punto dorado avisa de lo que espera por ti.
   - **Hecho:** cuando os habéis dado las cartas, cualquiera de los dos lo marca. La app de cada uno
@@ -389,17 +420,19 @@ y no sirve con este modelo: sus capas cuantizadas dan resultados erróneos.
 web/                 la app (estática, se puede publicar tal cual)
   index.html, styles.css, manifest.webmanifest, icon.svg, icons/ (PNG para instalarla)
   sw.js              service worker: app y datos sin conexión, y cabeceras para los hilos del escáner
-  js/                app.js (arranque y pestañas), scan.js (escáner), collection.js (cuadrícula y filtros),
+  js/                app.js (arranque y pestañas), scan.js (escáner), collection.js y colfilter.js (cuadrícula y filtros),
                      colstats.js (resumen, cartas quitadas, progreso por set y valor), cardsheet.js (ficha
                      de carta), offline.js (sin conexión), decks.js y deckrules.js (mazos y sus reglas),
+                     meta.js y metarules.js (mazos meta),
                      bans.js (cartas baneadas), matches.js (partidas),
                      cloud.js, merge.js y account-ui.js (cuenta y sincronización), profile.js (página de
-                     perfil), friends.js (seguir y amigos), trades.js (intercambios), table.js (mesa), ledger.js (balance), store.js (localStorage),
+                     perfil), friends.js (seguir y amigos), trades.js y tradepick.js (intercambios), table.js (mesa), ledger.js (balance), store.js (localStorage),
                      import-ui.js, importer.js, export.js, backup.js (importar copia), back.js (botón atrás), prices.js,
                      pricehistory.js (historial de precios y gráficas), testhand.js (mano de prueba),
                      deckimage.js (mazo como imagen), recognizer.js, scanner.js
   data/cards.json    datos de las cartas
   data/prices.json   precios del día; data/price-history.json, el historial
+  data/meta.json     mazos meta: primeros puestos de torneos recientes (tools/meta_decks.py)
   data/index.*       embeddings de referencia
   models/            modelo ONNX
   thumbs/            miniaturas
@@ -407,6 +440,7 @@ tools/
   fetch_cards.py     descarga cartas e imágenes (galería oficial + Riftcodex) y aplica erratas
   errata.py          erratas desde la base de datos de riftbound.gg
   prices.py          precios del día (guía de Cardmarket); `py tools/prices.py` los rehace solos
+  meta_decks.py      mazos meta de torneos recientes (riftbound.gg); solo pide las listas nuevas
   price_history.py   añade cada noche el día a price-history.json (--backfill: lo rehace desde git)
   build_index.py     calcula los embeddings de referencia
   calibrate.py       mide la precisión y propone umbrales
@@ -433,7 +467,7 @@ http://localhost:8000/?sw (y en local pide siempre primero los archivos al servi
 ## Pruebas
 
 Lo delicado tiene pruebas automáticas en `tests/`: las reglas de los mazos y los baneos, «¿Qué mazos
-puedo montar?», importar y
+puedo montar?», los filtros de Colección, importar y
 exportar (lo exportado se vuelve a importar igual) y juntar copias de seguridad. También comprueban que
 cada módulo de `web/js` esté en el importmap de `index.html` con la versión actual. Usan las cartas de
 verdad (`web/data/cards.json`) y solo necesitan Node 22 o más nuevo:
@@ -470,7 +504,8 @@ nube. La copia JSON incluye colección, mazos, partidas y balance, y se recupera
 ## Actualización automática (diaria)
 
 El workflow `.github/workflows/update-cards.yml` se ejecuta cada día a las 23:00 UTC (00:00 en
-España en invierno, 01:00 en verano): descarga cartas y erratas, y si hay cambios los sube y vuelve
+España en invierno, 01:00 en verano): descarga cartas y erratas (y los mazos meta, que si fallan no
+paran nada), y si hay cambios los sube y vuelve
 a publicar la app. Con cartas nuevas recalcula el índice de reconocimiento solo para ellas. Si una
 fuente falla o devuelve datos incompletos no sube nada (y GitHub avisa por correo del fallo).
 Se puede lanzar a mano desde la pestaña **Actions → Actualizar cartas y erratas → Run workflow**.

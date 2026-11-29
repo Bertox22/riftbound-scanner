@@ -6,9 +6,10 @@
 // Un intercambio: propuesto → aceptado → hecho. Al estar hecho, cada lado suma y resta en su propia
 // colección (cada uno solo escribe en la suya); mark_trade_applied evita aplicarlo dos veces.
 
-import { $, el, toast, cardImg, cardCode, baseName } from './ui.js';
+import { $, el, toast, cardImg, cardCode } from './ui.js';
 import { store } from './store.js';
-import { cloud, onCloudChange, fetchTradeLists, setTradeListItems, proposeTrade, fetchTrades, fetchTradeMatches, setTradeStatus, markTradeApplied } from './cloud.js';
+import { cloud, onCloudChange, fetchTradeLists, setTradeListItems, proposeTrade, fetchTrades, fetchTradeMatches, setTradeStatus, markTradeApplied, fetchPublicCollection } from './cloud.js';
+import { byName, wantOf, sortForTrade, collectionMap } from './tradepick.js';
 import { unitPrice, eur } from './prices.js';
 
 const WRITE_DELAY = 500;
@@ -148,8 +149,10 @@ export function tradeBlock(card, rerender) {
  * Hoja para añadir cartas de una en una: un buscador y, en cada carta, un botón por acabado.
  * options(card) → [{ label, foil, disabled }]. onPick(card, foil) puede llamarse varias veces.
  * tag(card), opcional: un dato que resaltar en la carta (lo que ofrece o busca un amigo).
+ * detail(card), opcional: un dato más junto al código (cuántas tiene un amigo).
+ * match(card), opcional: si encaja con un «Busco» (la fila se marca).
  */
-function pickCards({ title, hint, pool, options, onPick, tag = () => null }) {
+function pickCards({ title, hint, pool, options, onPick, tag = () => null, detail = () => null, match = () => false }) {
   const dlg = $('#picker-dialog');
   let q = '';
   const list = el('ul', { class: 'history-list' });
@@ -157,12 +160,12 @@ function pickCards({ title, hint, pool, options, onPick, tag = () => null }) {
   const draw = () => {
     const text = q.trim().toLowerCase();
     const found = cards.filter((c) => !text || `${c.name} ${cardCode(c)}`.toLowerCase().includes(text));
-    list.replaceChildren(...found.slice(0, PICK_LIMIT).map((c) => el('li', { class: 'history-row trade-row' },
+    list.replaceChildren(...found.slice(0, PICK_LIMIT).map((c) => el('li', { class: `history-row trade-row${match(c) ? ' trade-match' : ''}` },
       cardImg(c, 'thumb small'),
       el('div', { class: 'grow' },
         el('strong', { text: c.name }),
-        el('span', { class: 'muted small', text: [cardCode(c), store.owned(c.id) ? `tienes ${store.owned(c.id)}` : null, unitPrice(c.id) != null ? eur(unitPrice(c.id)) : null].filter(Boolean).join(' · ') }),
-        tag(c) && el('span', { class: 'trade-tag small', text: tag(c) })),
+        el('span', { class: 'muted small', text: [cardCode(c), detail(c), store.owned(c.id) ? `tienes ${store.owned(c.id)}` : null, unitPrice(c.id) != null ? eur(unitPrice(c.id)) : null].filter(Boolean).join(' · ') }),
+        tag(c) && el('span', { class: `trade-tag small${match(c) ? ' trade-want' : ''}`, text: tag(c) })),
       el('div', { class: 'trade-pick' }, options(c).map((o) => el('button', {
         class: 'btn ghost small',
         disabled: o.disabled,
@@ -182,8 +185,6 @@ function pickCards({ title, hint, pool, options, onPick, tag = () => null }) {
   draw();
   if (!dlg.open) dlg.showModal();
 }
-
-const byName = (a, b) => baseName(a).localeCompare(baseName(b), 'es', { sensitivity: 'base' }) || a.id.localeCompare(b.id);
 
 function addOffer() {
   pickCards({
@@ -268,10 +269,28 @@ function matching(offer, want) {
   return ids;
 }
 
+/** Su colección si su perfil es público: promesa de Map id → { n, f }, o de null si no lo es. */
+const colCache = new Map(); // id → { at, col: promesa }
+
+function friendCollection(id) {
+  const hit = colCache.get(id);
+  if (hit && Date.now() - hit.at < FRIEND_CACHE) return hit.col;
+  const promise = fetchPublicCollection(id).then((rows) => (rows ? collectionMap(rows) : null));
+  promise.catch(() => colCache.delete(id));
+  colCache.set(id, { at: Date.now(), col: promise });
+  return promise;
+}
+
 const shownName = (p) => p.display_name || p.username;
 
-/** Recuadro del perfil de un amigo: qué encaja entre vuestras listas y el botón de proponer. */
-export function tradeBox(friend) {
+/**
+ * Recuadro del perfil de un amigo: qué encaja entre vuestras listas y el botón de proponer.
+ * Con su perfil (con is_public) y la colección que ya ha leído, no se vuelve a pedir al proponer.
+ */
+export function tradeBox(friend, collection = null) {
+  if ('is_public' in friend) {
+    colCache.set(friend.id, { at: Date.now(), col: Promise.resolve(friend.is_public ? collectionMap(collection) : null) });
+  }
   const text = el('p', { class: 'muted small' });
   Promise.all([friendLists(friend.id), listsLoaded]).then(([theirs]) => {
     const have = matching(theirs.offer, lists.want).size;
@@ -287,7 +306,7 @@ export function tradeBox(friend) {
 
 // ---------- Proponer ----------
 
-let draft = null; // { other, give: Map, take: Map, message, counterOf, theirs, sending }
+let draft = null; // { other, give: Map, take: Map, message, counterOf, theirs, col, ready, sending }
 
 const proposalDialog = () => $('#trade-dialog');
 
@@ -318,30 +337,49 @@ function draftRow(side, key, n) {
   const img = cardImg(card, 'thumb small');
   img.addEventListener('click', () => ctx.openCard(card));
   const price = unitPrice(id, foil);
-  const max = side === 'give' ? giveMax(id, foil) : 99;
+  const max = side === 'give' ? giveMax(id, foil) : takeMax(id, foil);
+  const seen = side === 'take' && !!draft.col?.size; // se ve su colección
   return el('li', { class: 'history-row trade-row' },
     img,
     el('div', { class: 'grow' },
       el('strong', { text: card.name }),
       el('span', { class: 'muted small', text: [cardCode(card), foil && 'foil', price != null && eur(price)].filter(Boolean).join(' · ') }),
-      side === 'give' && n > max && el('span', { class: 'warn small', text: max ? `Solo tienes ${max}` : 'No la tienes' })),
+      side === 'give' && n > max && el('span', { class: 'warn small', text: max ? `Solo tienes ${max}` : 'No la tienes' }),
+      seen && n > max && el('span', { class: 'warn small', text: max ? `Solo tiene ${max}` : 'No la tiene' })),
     el('div', { class: 'tile-qty' },
       el('button', { class: 'icon-btn small', title: 'Una menos', onclick: () => changeDraft(side, id, foil, n - 1) }, '−'),
       el('span', { class: 'qty', text: n }),
       el('button', { class: 'icon-btn small', title: 'Una más', disabled: n >= max, onclick: () => changeDraft(side, id, foil, n + 1) }, '+')));
 }
 
-function pickGive() {
+/** Copias que se le pueden pedir: las que tiene si se ve su colección; si no, cualquiera. */
+const takeMax = (id, foil) => {
+  if (!draft?.col?.size) return 99;
+  const have = draft.col.get(id);
+  return Math.min((foil ? have?.f : have?.n) ?? 0, 99);
+};
+
+const plural = (n, one, many) => (n === 1 ? one : many);
+
+/** Espera a sus listas y su colección. False si mientras tanto se descartó la propuesta. */
+async function draftReady() {
+  const d = draft;
+  await d.ready;
+  return draft === d;
+}
+
+async function pickGive() {
+  if (!await draftReady()) return;
   const theirWant = draft.theirs?.want ?? new Map();
-  const wanted = matching(lists.offer, theirWant);
-  const asked = (id) => theirWant.has(keyOf(id, false)) || theirWant.has(keyOf(id, true));
-  const offered = (id) => lists.offer.has(keyOf(id, false)) || lists.offer.has(keyOf(id, true));
-  const score = (id) => (wanted.has(id) ? 0 : asked(id) ? 1 : offered(id) ? 2 : 3);
+  const { cards, matches } = sortForTrade(ctx.cards.filter((c) => store.owned(c.id) > 0), theirWant, (id) => store.collection[id]);
   pickCards({
     title: 'Doy',
-    hint: 'De tu colección. Primero lo que busca y lo que ofreces.',
-    pool: () => ctx.cards.filter((c) => store.owned(c.id) > 0).sort((a, b) => score(a.id) - score(b.id) || byName(a, b)),
-    tag: (c) => (asked(c.id) ? 'La busca' : null),
+    hint: matches.size
+      ? `De tu colección. Primero ${plural(matches.size, 'la que busca', `las ${matches.size} que busca`)}; después el resto, de la A a la Z.`
+      : 'De tu colección, de la A a la Z: no tienes ninguna de las que busca.',
+    pool: () => cards,
+    match: (c) => matches.has(c.id),
+    tag: (c) => (matches.has(c.id) ? (wantOf(theirWant, c.id) === 'foil' ? '★ La busca en foil' : '★ La busca') : null),
     options: (c) => [false, true].filter((foil) => ownedOf(c.id, foil) > 0).map((foil) => {
       const n = draft.give.get(keyOf(c.id, foil)) ?? 0;
       return { foil, label: `+ ${foil ? 'Foil' : 'Normal'}${n ? ` (${n})` : ''}`, disabled: n >= giveMax(c.id, foil) };
@@ -350,14 +388,37 @@ function pickGive() {
   });
 }
 
-function pickTake() {
+/** Pedir de su colección (perfil público): todo lo que tiene, primero lo que buscas. */
+function pickTakeFromCollection(col) {
+  const name = shownName(draft.other);
+  const { cards, matches } = sortForTrade(ctx.cards.filter((c) => col.has(c.id)), lists.want, (id) => col.get(id));
+  pickCards({
+    title: 'Pido',
+    hint: matches.size
+      ? `De la colección de ${name}. Primero ${plural(matches.size, 'la que buscas', `las ${matches.size} que buscas`)}; después el resto, de la A a la Z.`
+      : `De la colección de ${name}, de la A a la Z: no tiene ninguna de las que buscas.`,
+    pool: () => cards,
+    match: (c) => matches.has(c.id),
+    detail: (c) => { const h = col.get(c.id); return `tiene ${h.n + h.f}${h.f ? ` (${h.f} foil)` : ''}`; },
+    tag: (c) => (matches.has(c.id) ? (wantOf(lists.want, c.id) === 'foil' ? '★ La buscas en foil' : '★ La buscas') : null),
+    options: (c) => [false, true].filter((foil) => takeMax(c.id, foil) > 0).map((foil) => {
+      const n = draft.take.get(keyOf(c.id, foil)) ?? 0;
+      return { foil, label: `+ ${foil ? 'Foil' : 'Normal'}${n ? ` (${n})` : ''}`, disabled: n >= takeMax(c.id, foil) };
+    }),
+    onPick: (c, foil) => changeDraft('take', c.id, foil, (draft.take.get(keyOf(c.id, foil)) ?? 0) + 1),
+  });
+}
+
+async function pickTake() {
+  if (!await draftReady()) return;
+  if (draft.col?.size) return pickTakeFromCollection(draft.col);
   const theirOffer = draft.theirs?.offer ?? new Map();
   const wanted = matching(theirOffer, lists.want);
   const offers = (id) => (theirOffer.get(keyOf(id, false)) ?? 0) + (theirOffer.get(keyOf(id, true)) ?? 0);
   const score = (id) => (wanted.has(id) ? 0 : offers(id) ? 1 : 2);
   pickCards({
     title: 'Pido',
-    hint: 'Primero lo que ofrece y buscas. Puedes pedir cualquier carta, aunque no la ofrezca.',
+    hint: `${draft.col ? 'Su colección pública está vacía' : 'Su perfil no es público, así que no ves su colección'}: primero lo que ofrece y buscas. Puedes pedir cualquier carta, aunque no la ofrezca.`,
     pool: () => [...ctx.cards].sort((a, b) => score(a.id) - score(b.id) || byName(a, b)),
     tag: (c) => (offers(c.id) ? `Ofrece ${offers(c.id)}` : null),
     options: (c) => [false, true].map((foil) => {
@@ -431,10 +492,14 @@ function drawProposal() {
  */
 export function openProposal(other, start = null) {
   if (start || draft?.other.id !== other.id) {
-    draft = { other, give: new Map(start?.give), take: new Map(start?.take), message: start?.message ?? '', counterOf: start?.counterOf ?? null, theirs: null, sending: false };
+    draft = { other, give: new Map(start?.give), take: new Map(start?.take), message: start?.message ?? '', counterOf: start?.counterOf ?? null, theirs: null, col: null, sending: false };
   }
   const d = draft;
-  friendLists(other.id).then((theirs) => { d.theirs = theirs; }, (err) => console.error(err));
+  // Si algo falla se sigue sin ello: sin sus listas no hay orden; sin su colección, como si fuera privada.
+  d.ready = Promise.all([
+    friendLists(other.id).then((theirs) => { d.theirs = theirs; }, (err) => console.error(err)),
+    friendCollection(other.id).then((col) => { d.col = col; }, (err) => console.error(err)),
+  ]).then(() => { if (draft === d && proposalDialog().open) drawProposal(); });
   drawProposal();
   if (!proposalDialog().open) proposalDialog().showModal();
 }
@@ -722,6 +787,7 @@ export function initTrades(context) {
       lists.offer.clear();
       lists.want.clear();
       friendCache.clear();
+      colCache.clear();
       friendMatches = new Map();
       trades = null;
       tradesError = null;

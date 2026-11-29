@@ -7,6 +7,7 @@ import { exportDeckExcel, exportDeckCsv, exportAllDecksExcel, exportAllDecksCsv,
 import { unitPrice, eur } from './prices.js';
 import { deckRecord, newMatch, record, recordText, rateText, countText } from './matches.js';
 import { cloud, fetchVisibleDecks } from './cloud.js';
+import { loadMeta, metaCopy, openMeta } from './meta.js';
 import { copyProfileLink } from './profile.js';
 import { wantButton } from './trades.js';
 import { openTestHand } from './testhand.js';
@@ -809,6 +810,7 @@ export function openBuildable() {
   const legends = allLegends();
   let others = cloud.username ? null : []; // mazos de otros: null mientras se leen
   let failed = false;
+  let meta = null; // mazos de torneos (data/meta.json): null mientras se leen
   let opened = null; // Leyenda desplegada (legendKey)
   let restLimit = BUILD_PAGE;
   // ¿Tienes alguna impresión de la Leyenda? ¿Y algún Campeón suyo que no esté baneado?
@@ -818,7 +820,7 @@ export function openBuildable() {
   const piecesText = ({ hasLegend, hasChamp }) => (hasLegend && hasChamp ? ['ok', '✓ Tienes la Leyenda y el Campeón']
     : hasLegend ? ['warn', 'Tienes la Leyenda · te falta el Campeón'] : ['warn', 'Tienes el Campeón · te falta la Leyenda']);
 
-  const sourceText = (r) => (r.owner ? `de @${r.owner.username ?? 'otro jugador'} · «${r.deck.name}»` : `tu mazo «${r.deck.name}»`)
+  const sourceText = (r) => (r.owner?.meta ? `de torneo: ${r.owner.meta}` : r.owner ? `de @${r.owner.username ?? 'otro jugador'} · «${r.deck.name}»` : `tu mazo «${r.deck.name}»`)
     + (r.others ? ` · el mejor de ${r.others + 1}` : '');
 
   const row = (r) => {
@@ -840,14 +842,18 @@ export function openBuildable() {
         el('span', { class: 'chev', 'aria-hidden': 'true', text: isOpen ? '−' : '+' })),
       isOpen && el('div', { class: 'build-detail' },
         missingDetails(p, { open: true, okText: '✓ Tienes todas las cartas de este mazo.' }),
-        el('div', { class: 'actions' }, r.owner
-          ? el('button', { class: 'btn primary small', onclick: () => { if (copyToMyDecks(r.deck, r.owner.username ?? 'otro jugador')) { dlg.close(); toast('Mazo copiado a tus mazos'); } } }, 'Copiar a mis mazos')
-          : el('button', { class: 'btn primary small', onclick: () => { dlg.close(); openEditor(r.deck); } }, 'Abrir mazo'))));
+        el('div', { class: 'actions' }, r.owner?.meta
+          ? [el('button', { class: 'btn primary small', onclick: () => { if (metaCopy(r.deck)) { dlg.close(); toast('Mazo copiado a tus mazos'); } } }, 'Copiar a mis mazos'),
+            el('button', { class: 'btn ghost small', onclick: () => openMeta({ legend: key }) }, `Mazos meta de ${champTag(r.legend) ?? key}`)]
+          : r.owner
+            ? el('button', { class: 'btn primary small', onclick: () => { if (copyToMyDecks(r.deck, r.owner.username ?? 'otro jugador')) { dlg.close(); toast('Mazo copiado a tus mazos'); } } }, 'Copiar a mis mazos')
+            : el('button', { class: 'btn primary small', onclick: () => { dlg.close(); openEditor(r.deck); } }, 'Abrir mazo'))));
   };
 
   const draw = () => {
     if (dlg.dataset.view !== 'buildable') return; // se cerró o se abrió otra hoja mientras se leía la nube
-    const entries = [...store.decks.map((deck) => ({ deck, owner: null })), ...(others ?? [])];
+    const entries = [...store.decks.map((deck) => ({ deck, owner: null })), ...(others ?? []),
+      ...(meta ?? []).map((deck) => ({ deck, owner: { meta: `${deck.place}.º en ${deck.event.name}` } }))];
     const best = bestDeckPerLegend(entries, { byId: ctx.byId, owned, price: (id) => unitPrice(id) });
     const known = new Set(best.map((r) => legendKey(r.legend)));
     // Fuera los que ya puedes montar enteros y son legales: no hay nada que conseguir.
@@ -858,21 +864,22 @@ export function openBuildable() {
     const rest = legends.filter((l) => !known.has(legendKey(l))).map((legend) => ({ legend, fit: fit(legend), ...pieces(legend) }))
       .filter((r) => r.hasLegend || r.hasChamp)
       .sort((a, b) => both(b) - both(a) || b.fit - a.fit || legendKey(a.legend).localeCompare(legendKey(b.legend)));
-    const note = others === null ? 'Buscando los mazos de la gente que sigues y de la comunidad…'
+    const note = others === null || meta === null ? 'Buscando los mazos de la gente que sigues, de la comunidad y de torneos…'
       : failed ? 'No se pudieron leer los mazos de otros jugadores (¿sin conexión?): salen solo los tuyos.'
         : !cloud.username ? 'Con una cuenta salen también los mazos de tus amigos y los que comparte la comunidad.' : '';
+    const waiting = others === null || meta === null;
     dlg.replaceChildren(...[
       el('div', { class: 'dialog-head' },
         el('h2', { text: '¿Qué mazos puedo montar?' }),
         el('button', { class: 'icon-btn', title: 'Cerrar', 'aria-label': 'Cerrar', onclick: () => dlg.close() }, '✕')),
-      el('p', { class: 'muted small', text: 'De cada Leyenda, el mazo completo (tuyo, de la gente que sigues o compartido) del que más cartas tienes, y lo que costaría lo que falta en Cardmarket.' }),
+      el('p', { class: 'muted small', text: 'De cada Leyenda, el mazo completo (tuyo, de la gente que sigues, compartido o de un torneo reciente) del que más cartas tienes, y lo que costaría lo que falta en Cardmarket.' }),
       note && el('p', { class: 'small build-note', text: note }),
       ready.length > 0 && el('p', { class: 'small ok', text: `✓ Ya puedes montar entero y legal el mazo de ${ready.length === 1 ? 'una Leyenda' : `${ready.length} Leyendas`} (${ready.map((r) => champTag(r.legend) ?? legendKey(r.legend)).join(', ')}): no sale en la lista.` }),
       rows.length
         ? el('ul', { class: 'build-list' }, rows.map(row))
-        : others !== null && !ready.length && el('p', { class: 'muted', text: 'Aún no hay ningún mazo completo con el que comparar tu colección.' }),
+        : !waiting && !ready.length && el('p', { class: 'muted', text: 'Aún no hay ningún mazo completo con el que comparar tu colección.' }),
       rest.length > 0 && el('h3', { class: 'stats-title', text: best.length ? 'Sin mazo conocido' : 'Leyendas' }),
-      !rest.length && others !== null && el('p', { class: 'muted small', text: 'Sin mazo conocido: no hay ninguna Leyenda más de la que tengas la Leyenda o su Campeón.' }),
+      !rest.length && !waiting && el('p', { class: 'muted small', text: 'Sin mazo conocido: no hay ninguna Leyenda más de la que tengas la Leyenda o su Campeón.' }),
       rest.length > 0 && el('p', { class: 'muted small', text: 'No hay ningún mazo completo de estas Leyendas; salen las que tienes la Leyenda o su Campeón. Al lado, cuántas cartas tuyas encajan con ellas.' }),
       rest.length > 0 && el('ul', { class: 'build-list rest' }, rest.slice(0, restLimit).map((r) => {
         const { legend, fit: n } = r;
@@ -896,14 +903,19 @@ export function openBuildable() {
   if (others === null) {
     fetchVisibleDecks().then((list) => { others = list; }, (err) => { console.warn(err); others = []; failed = true; }).then(draw);
   }
+  loadMeta().then((m) => { meta = m.decks; }, (err) => { console.warn(err); meta = []; }).then(draw);
 }
 
-/** Copia el mazo de otro jugador a tus mazos y lo abre en el editor. Devuelve false si no cabe. */
-export function copyToMyDecks(deck, owner) {
+/**
+ * Copia el mazo de otro jugador (o de un torneo) a tus mazos y lo abre en el editor. Devuelve false si no
+ * cabe. name y notes, si se dan, sustituyen al nombre «X (de owner)» y añaden esas notas.
+ */
+export function copyToMyDecks(deck, owner, { name, notes } = {}) {
   if (!canAddDeck()) return false;
   const copy = {
-    ...newDeck(), name: `${deck.name} (de ${owner})`.slice(0, 80), legend: deck.legend, champion: deck.champion,
+    ...newDeck(), name: (name ?? `${deck.name} (de ${owner})`).slice(0, 80), legend: deck.legend, champion: deck.champion,
     main: structuredClone(deck.main), runes: structuredClone(deck.runes), battlefields: [...deck.battlefields], sideboard: structuredClone(deck.sideboard ?? {}),
+    ...(notes ? { notes } : {}),
   };
   store.decks.unshift(copy);
   store.saveDecks();

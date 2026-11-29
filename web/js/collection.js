@@ -5,51 +5,53 @@ import { banInfo } from './bans.js';
 import { exportCsv, exportExcel } from './export.js';
 import { importBackup } from './backup.js';
 import { unitPrice, entryValue, eur, VALUABLE_EUR } from './prices.js';
-import { $, el, toast, cardImg, cardCode, download, matchesType, foilBadge, banBadge, DOMAIN_ES, TYPE_ES, RARITY_ES } from './ui.js';
+import { $, el, toast, cardImg, cardCode, download, foilBadge, banBadge, DOMAIN_ES, TYPE_ES, RARITY_ES } from './ui.js';
+import { defaultFilters, normalizeFilters, cardMatches, activeFilters, removeFilter, toggleValue, summaryText } from './colfilter.js';
 
 let cards, openCard;
 
-const col = { q: '', set: '', type: '', domain: '', rarity: '', owned: true, errata: false, banned: false, sort: 'set' };
+const col = { q: '', sort: 'set', ...defaultFilters() };
 
-// ---------- Filtros en el móvil ----------
-// En pantallas estrechas los filtros no caben en una fila: van en una hoja que se abre con «Filtros (n)»
-// y los activos se ven bajo el buscador como etiquetas que se quitan con la ✕. La hoja usa los mismos
-// controles (se mueven dentro al abrirla y vuelven al cerrarla), así que no hay nada que sincronizar.
-const FILTER_DEFAULTS = { set: '', type: '', domain: '', rarity: '', owned: true, errata: false, banned: false };
-const FILTER_CONTROLS = { set: '#col-set', type: '#col-type', domain: '#col-domain', rarity: '#col-rarity', owned: '#col-owned', errata: '#col-errata', banned: '#col-banned' };
+// ---------- Filtros ----------
+// Set, tipo, dominio y rareza admiten varias opciones (la lógica está en colfilter.js). En el ordenador
+// cada categoría es un botón que abre un desplegable con casillas; en el móvil los filtros van en una
+// hoja que se abre con «Filtros (n)», con las opciones a la vista como chips, y los activos se ven bajo
+// el buscador, uno por opción, y se quitan con la ✕. La hoja usa los mismos controles (se mueven dentro
+// al abrirla y vuelven al cerrarla), así que no hay nada que sincronizar.
+const TOGGLES = { owned: '#col-owned', errata: '#col-errata', banned: '#col-banned' };
+const labels = { set: {}, type: {}, domain: {}, rarity: {} }; // valor → texto de cada opción
 let colCount = 0; // cartas que salen con los filtros de ahora (para el botón de la hoja)
 
-/** [clave, texto] de cada filtro que no está como al principio. El orden no cuenta: no quita cartas. */
-function activeFilters() {
-  const out = ['set', 'type', 'domain', 'rarity'].filter((k) => col[k]).map((k) => [k, $(FILTER_CONTROLS[k]).selectedOptions[0]?.text ?? col[k]]);
-  if (!col.owned) out.push(['owned', 'Todas las cartas']);
-  if (col.errata) out.push(['errata', 'Con errata']);
-  if (col.banned) out.push(['banned', 'Baneadas']);
-  return out;
+/** Deja la página como dicen los filtros: casillas, texto de cada botón e interruptores. */
+function syncControls() {
+  for (const box of document.querySelectorAll('#col-filter-panel .multi')) {
+    const key = box.dataset.key;
+    for (const input of box.querySelectorAll('input')) input.checked = col[key].includes(input.value);
+    const btn = box.querySelector('.multi-btn');
+    btn.querySelector('.multi-label').textContent = summaryText(col[key], labels[key], { all: box.dataset.all, many: box.dataset.many });
+    btn.classList.toggle('on', col[key].length > 0);
+  }
+  for (const [k, sel] of Object.entries(TOGGLES)) $(sel).checked = col[k];
 }
 
-function setFilter(key, value) {
-  col[key] = value;
-  const ctl = $(FILTER_CONTROLS[key]);
-  if (ctl.type === 'checkbox') ctl.checked = value;
-  else ctl.value = value;
-}
-
-function clearFilters() {
-  for (const [k, v] of Object.entries(FILTER_DEFAULTS)) setFilter(k, v);
+function setFilters(f) {
+  Object.assign(col, normalizeFilters(f));
+  syncControls();
   renderCollection();
 }
 
+const clearFilters = () => setFilters(defaultFilters());
+
 function renderFilterBar() {
-  const active = activeFilters();
+  const active = activeFilters(col, labels);
   const badge = $('#col-filters-btn .filters-count');
   badge.hidden = !active.length;
   badge.textContent = active.length;
   $('#col-filters-btn').setAttribute('aria-label', active.length ? `Filtros: ${active.length} activos` : 'Filtros');
-  $('#col-chips').replaceChildren(...active.map(([key, label]) => el('button', {
-    class: 'filter-chip', type: 'button', title: `Quitar «${label}»`, 'aria-label': `Quitar el filtro ${label}`,
-    onclick: () => { setFilter(key, FILTER_DEFAULTS[key]); renderCollection(); },
-  }, label, el('span', { class: 'x', 'aria-hidden': 'true', text: '✕' }))));
+  $('#col-chips').replaceChildren(...active.map((chip) => el('button', {
+    class: 'filter-chip', type: 'button', title: `Quitar «${chip.label}»`, 'aria-label': `Quitar el filtro ${chip.label}`,
+    onclick: () => setFilters(removeFilter(col, chip)),
+  }, chip.label, el('span', { class: 'x', 'aria-hidden': 'true', text: '✕' }))));
   const dlg = $('#filters-dialog');
   if (!dlg.open) return;
   dlg.querySelector('.filters-apply').textContent = colCount === 1 ? 'Ver 1 carta' : `Ver ${colCount} cartas`;
@@ -57,6 +59,7 @@ function renderFilterBar() {
 }
 
 function openFilters() {
+  closeMenus();
   const dlg = $('#filters-dialog');
   dlg.replaceChildren(
     el('div', { class: 'dialog-head' },
@@ -67,6 +70,42 @@ function openFilters() {
   );
   dlg.showModal();
   renderFilterBar();
+}
+
+/** Cierra los desplegables abiertos (menos `except`). */
+function closeMenus(except = null) {
+  for (const box of document.querySelectorAll('.multi.open')) {
+    if (box === except) continue;
+    box.classList.remove('open');
+    box.querySelector('.multi-btn').setAttribute('aria-expanded', 'false');
+  }
+}
+
+/** Rellena una categoría: el botón (ordenador) y una casilla por opción. `options` = [[valor, texto]]. */
+function buildMulti(box, options) {
+  const key = box.dataset.key;
+  const menuId = `${box.id}-menu`;
+  for (const [v, text] of options) labels[key][v] = text;
+  const btn = el('button', { class: 'multi-btn', type: 'button', 'aria-expanded': 'false', 'aria-controls': menuId, title: box.dataset.title },
+    el('span', { class: 'multi-label', text: box.dataset.all }));
+  btn.addEventListener('click', () => {
+    const open = !box.classList.contains('open');
+    closeMenus(box);
+    box.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', String(open));
+    if (open) box.querySelector('input')?.focus();
+  });
+  const menu = el('fieldset', { class: 'multi-menu', id: menuId },
+    el('legend', { text: box.dataset.title }),
+    ...options.map(([v, text]) => el('label', { class: 'multi-option' },
+      el('input', { type: 'checkbox', value: v, onchange: (e) => {
+        const on = toggleValue(col[key], v, e.target.checked);
+        col[key] = options.map(([x]) => x).filter((x) => on.includes(x)); // en el orden de la lista: «Furia, Calma»
+        syncControls();
+        renderCollection();
+      } }),
+      el('span', { text }))));
+  box.replaceChildren(btn, menu);
 }
 
 const COL_PAGE = 120;
@@ -94,25 +133,16 @@ function removeFromGrid(c, e) {
 
 /** Desde «Progreso por set»: la colección con todas las cartas de ese set. */
 export function showSetInCollection(id) {
-  Object.assign(col, { set: id, owned: false });
-  $('#col-set').value = id;
-  $('#col-owned').checked = false;
   $('#picker-dialog').close();
-  renderCollection();
+  setFilters({ ...col, set: [id], owned: false });
   $('#col-grid').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 export function renderCollection(keepLimit = false) {
   if (!keepLimit) { colLimit = COL_PAGE; justEmptied.clear(); }
   const q = col.q.trim().toLowerCase();
-  let list = cards.filter((c) =>
-    (!col.owned || store.owned(c.id) > 0 || justEmptied.has(c.id)) &&
-    (!col.errata || c.errata) &&
-    (!col.banned || banInfo(c)) &&
-    (!col.set || c.set === col.set) &&
-    matchesType(c, col.type) &&
-    (!col.domain || c.domain.includes(col.domain)) &&
-    (!col.rarity || c.rarity === col.rarity) &&
+  const has = (c) => store.owned(c.id) > 0 || justEmptied.has(c.id);
+  let list = cards.filter((c) => cardMatches(c, col, { has, banned: banInfo }) &&
     (!q || `${c.name} ${c.tags.join(' ')} ${c.text} ${cardCode(c)}`.toLowerCase().includes(q)));
   const sorters = {
     set: (a, b) => 0,
@@ -161,21 +191,33 @@ export function renderCollection(keepLimit = false) {
 export function initCollection(ctx) {
   ({ cards, openCard } = ctx);
   const { sets } = ctx;
-  $('#col-set').append(...sets.map(([id, name]) => el('option', { value: id, text: `${name} (${id})` })));
+  buildMulti($('#col-set'), sets.map(([id, name]) => [id, `${name} (${id})`]));
   // En el orden de TYPE_ES ("Campeón" justo después de "Unidad"); los tipos desconocidos, al final.
   const present = new Set([...cards.map((c) => c.type), 'Champion']);
   const types = [...Object.keys(TYPE_ES).filter((t) => present.has(t)), ...[...present].filter((t) => !(t in TYPE_ES))];
-  $('#col-type').append(...types.map((t) => el('option', { value: t, text: TYPE_ES[t] || t })));
-  $('#col-domain').append(...Object.entries(DOMAIN_ES).map(([d, es]) => el('option', { value: d, text: es })));
+  buildMulti($('#col-type'), types.map((t) => [t, TYPE_ES[t] || t]));
+  buildMulti($('#col-domain'), Object.entries(DOMAIN_ES));
   const rarities = new Set(cards.map((c) => c.rarity));
-  $('#col-rarity').append(...[...Object.keys(RARITY_ES).filter((r) => rarities.has(r)), ...[...rarities].filter((r) => !(r in RARITY_ES))]
-    .map((r) => el('option', { value: r, text: RARITY_ES[r] || r })));
-  for (const [key, sel, ev] of [['q', '#col-search', 'input'], ['set', '#col-set', 'change'], ['type', '#col-type', 'change'], ['domain', '#col-domain', 'change'], ['rarity', '#col-rarity', 'change'], ['sort', '#col-sort', 'change']]) {
+  buildMulti($('#col-rarity'), [...Object.keys(RARITY_ES).filter((r) => rarities.has(r)), ...[...rarities].filter((r) => !(r in RARITY_ES))]
+    .map((r) => [r, RARITY_ES[r] || r]));
+  for (const [key, sel, ev] of [['q', '#col-search', 'input'], ['sort', '#col-sort', 'change']]) {
     $(sel).addEventListener(ev, (e) => { col[key] = e.target.value; renderCollection(); });
   }
-  $('#col-owned').addEventListener('change', (e) => { col.owned = e.target.checked; renderCollection(); });
-  $('#col-errata').addEventListener('change', (e) => { col.errata = e.target.checked; renderCollection(); });
-  $('#col-banned').addEventListener('change', (e) => { col.banned = e.target.checked; renderCollection(); });
+  for (const [key, sel] of Object.entries(TOGGLES)) $(sel).addEventListener('change', (e) => { col[key] = e.target.checked; renderCollection(); });
+  // Los desplegables se cierran al pulsar fuera, con Escape (el foco vuelve a su botón) o al salir con el tabulador.
+  document.addEventListener('click', (e) => { if (!e.target.closest('.multi')) closeMenus(); });
+  $('#col-filter-panel').addEventListener('keydown', (e) => {
+    const box = e.target.closest('.multi.open');
+    if (e.key !== 'Escape' || !box) return;
+    e.preventDefault();
+    e.stopPropagation();
+    closeMenus();
+    box.querySelector('.multi-btn').focus();
+  });
+  $('#col-filter-panel').addEventListener('focusout', (e) => {
+    const box = e.target.closest('.multi.open');
+    if (box && e.relatedTarget && !box.contains(e.relatedTarget)) closeMenus();
+  });
 
   $('#col-filters-btn').addEventListener('click', openFilters);
   // Al cerrar, los controles vuelven a su sitio (en el ordenador se ven en la página).

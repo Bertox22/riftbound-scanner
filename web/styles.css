@@ -1012,6 +1012,9 @@ body.mesa-open { overflow: hidden; }
 .trade-box summary { cursor: pointer; font-weight: 500; }
 .trade-box .icon-btn { background: var(--surface); }
 .trade-tag { color: var(--accent); }
+/* Al proponer: las cartas que encajan con un «Busco» van primero y se marcan */
+.trade-match { box-shadow: inset 3px 0 0 var(--gold); background: var(--surface-3); }
+.trade-want { display: inline-block; margin-top: 2px; font-weight: 600; }
 .trade-friend { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 16px 0; padding: 12px 14px; border-radius: var(--radius); background: var(--surface); }
 .trade-friend p { margin: 0; flex: 1 1 180px; }
 .section-head.trade-side { margin: 16px 0 8px; }
@@ -1517,8 +1520,66 @@ dialog { scrollbar-color: var(--line) transparent; }
 #filters-dialog .filter-panel { display: flex; flex-direction: column; gap: 12px; }
 #filters-dialog .filter-row { flex-direction: column; align-items: stretch; gap: 8px; overflow: visible; margin: 0; padding: 0; }
 #filters-dialog .filter-row select { width: 100%; max-width: none; min-height: 44px; }
+#filters-dialog .filter-row:first-child { gap: 16px; }
 #filters-dialog .filter-row .toggle { justify-content: space-between; flex-direction: row-reverse; padding: 0 12px; }
 #filters-dialog .filters-apply { width: 100%; min-height: 48px; margin-top: 16px; }
+
+/* Set, tipo, dominio y rareza con varias opciones (.multi). En el ordenador, un botón con aspecto de campo
+   que abre un desplegable con casillas; en la hoja del móvil, las opciones a la vista como chips. */
+.filter-row .multi { position: relative; flex: none; min-width: 0; }
+.multi-btn {
+  display: flex; align-items: center; width: 100%; max-width: 200px; min-height: 44px; padding: 0 38px 0 16px;
+  font: inherit; color: var(--text); text-align: left; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 4px; background-color: var(--surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c8aa6e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 16px;
+  transition: border-color .15s, background-color .15s;
+}
+.multi-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.multi-btn:hover { background-color: var(--hover); border-color: var(--line); }
+.multi-btn.on { border-color: var(--line-strong); color: var(--gold-bright); }
+.multi.open .multi-btn { border-color: var(--gold); }
+.multi-btn:focus-visible { outline: 2px solid var(--magic); outline-offset: 2px; }
+.multi-menu {
+  display: none; position: absolute; z-index: 20; top: calc(100% + 4px); left: 0;
+  min-width: 100%; width: max-content; max-width: min(320px, calc(100vw - 32px)); max-height: min(340px, 60vh); overflow: auto;
+  margin: 0; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .55); scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+}
+.multi.open .multi-menu { display: block; }
+.filter-row .multi:last-of-type .multi-menu { left: auto; right: 0; } /* la rareza, pegada al borde derecho */
+.multi-menu legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.multi-option {
+  display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: 4px;
+  cursor: pointer; user-select: none; font-size: 14px; white-space: nowrap;
+}
+.multi-option:hover { background: var(--surface-3); }
+.filter-row .multi-option input { flex: none; width: 16px; height: 16px; max-width: none; margin: 0; accent-color: var(--gold); cursor: pointer; }
+.multi-option:has(input:checked) { color: var(--gold-bright); }
+@media (min-width: 640px) {
+  .filter-row .multi { flex: 1 1 160px; }
+  .multi-btn { max-width: none; }
+}
+/* En la hoja: cada categoría con su título y sus opciones como chips (pulsar marca o desmarca). */
+#filters-dialog .multi-btn { display: none; }
+#filters-dialog .multi-menu {
+  display: flex; flex-wrap: wrap; gap: 6px; position: static; width: auto; max-width: none; max-height: none; overflow: visible;
+  padding: 0; border: 0; background: none; box-shadow: none;
+}
+#filters-dialog .multi-menu legend {
+  position: static; width: auto; height: auto; overflow: visible; clip-path: none; float: left; width: 100%; padding: 0; margin: 4px 0 8px;
+  font-family: var(--font-display); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--gold);
+}
+#filters-dialog .multi-option {
+  position: relative; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 13px;
+  background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--border);
+}
+#filters-dialog .multi-option:hover { background: var(--surface-3); }
+#filters-dialog .multi-option input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; }
+#filters-dialog .multi-option:has(input:checked) {
+  background: linear-gradient(180deg, #e8d29c, var(--gold)); color: var(--accent-ink); font-weight: 600; box-shadow: inset 0 0 0 1px rgba(240, 230, 210, .35);
+}
+#filters-dialog .multi-option:has(input:focus-visible) { outline: 2px solid var(--magic); outline-offset: 2px; }
 
 /* ---------- Mazos y Partidas vacíos: «empieza aquí» ---------- */
 .empty-state {
@@ -1589,3 +1650,31 @@ button.build-head:hover { background: var(--hover); border-radius: var(--radius)
 /* «Guardar versión»: en móviles estrechos el botón baja de línea en vez de aplastar la nota. */
 .version-save { flex-wrap: wrap; }
 .version-save .version-note { flex: 1 1 160px; }
+
+/* ---------- Mazos meta ---------- */
+.meta-legends { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 45%), 1fr)); gap: 6px; margin: 8px 0 6px; }
+.meta-legend {
+  display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border: 0; border-radius: var(--radius);
+  background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.meta-legend:hover { background: var(--surface-3); }
+.meta-legend.active { box-shadow: inset 0 0 0 1px var(--gold); }
+.meta-legend .thumb.small { width: 34px; flex: none; border-radius: 3px; }
+.meta-legend .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.meta-legend strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta-legend .rate-bar { margin: 2px 0; background: var(--border); }
+.meta-legend .muted.small { font-variant-numeric: tabular-nums; }
+.meta-filters { margin: 14px 0 4px; padding: 0; flex-wrap: wrap; overflow: visible; } /* dentro de la hoja: sin el desplazamiento lateral de la pestaña */
+.meta-filters input[type=search] { flex: 1 1 200px; max-width: none; }
+.meta-filters select { flex: 1 1 140px; max-width: none; }
+.meta-chosen { margin: 6px 0 0; color: var(--muted); }
+.place-tag {
+  flex: none; min-width: 30px; padding: 1px 6px; border-radius: 999px; text-align: center; font-size: 12px; font-weight: 600;
+  font-variant-numeric: tabular-nums; color: var(--gold); box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.place-tag.first { color: var(--accent-ink); background: var(--gold); box-shadow: none; }
+@media (max-width: 560px) {
+  .meta-legend { gap: 8px; padding: 5px 8px 5px 5px; }
+  .meta-legend .thumb.small { width: 28px; }
+  .meta-legend .muted.small { font-size: 11px; }
+}

@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=82">
+  <link rel="stylesheet" href="styles.css?v=85">
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js"></script>
 </head>
 <body>
@@ -80,10 +80,12 @@
         <div id="col-chips" class="filter-chips"></div>
         <div id="col-filter-panel" class="filter-panel">
         <div class="filter-row">
-          <select id="col-set"><option value="">Todos los sets</option></select>
-          <select id="col-type"><option value="">Todos los tipos</option></select>
-          <select id="col-domain"><option value="">Todos los dominios</option></select>
-          <select id="col-rarity"><option value="">Todas las rarezas</option></select>
+          <!-- Varias opciones por categoría: en el ordenador, un desplegable con casillas; en la hoja del
+               móvil, las opciones a la vista como chips. collection.js rellena cada uno. -->
+          <div class="multi" id="col-set" data-key="set" data-title="Set" data-all="Todos los sets" data-many="sets"></div>
+          <div class="multi" id="col-type" data-key="type" data-title="Tipo" data-all="Todos los tipos" data-many="tipos"></div>
+          <div class="multi" id="col-domain" data-key="domain" data-title="Dominio" data-all="Todos los dominios" data-many="dominios"></div>
+          <div class="multi" id="col-rarity" data-key="rarity" data-title="Rareza" data-all="Todas las rarezas" data-many="rarezas"></div>
         </div>
         <div class="filter-row">
           <label class="toggle"><input type="checkbox" id="col-owned" checked><span>Solo las que tengo</span></label>
@@ -148,6 +150,7 @@
         <div class="section-head">
           <h2>Mis mazos <span id="deck-count" class="muted"></span></h2>
           <div class="actions">
+            <button id="btn-meta" class="btn ghost small" title="Los mazos que han quedado arriba en torneos recientes">Mazos meta</button>
             <button id="btn-buildable" class="btn ghost small" title="Para cada Leyenda, cuánto tienes de su mejor mazo y lo que cuesta lo que falta">¿Qué puedo montar?</button>
             <button id="btn-import-deck" class="btn ghost small">Importar mazo</button>
             <button id="btn-new-deck" class="btn primary small">Nuevo mazo</button>
@@ -227,39 +230,43 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/account-ui.js": "./js/account-ui.js?v=82",
-      "./js/back.js": "./js/back.js?v=82",
-      "./js/backup.js": "./js/backup.js?v=82",
-      "./js/bans.js": "./js/bans.js?v=82",
-      "./js/cardsheet.js": "./js/cardsheet.js?v=82",
-      "./js/cloud.js": "./js/cloud.js?v=82",
-      "./js/collection.js": "./js/collection.js?v=82",
-      "./js/colstats.js": "./js/colstats.js?v=82",
-      "./js/deckimage.js": "./js/deckimage.js?v=82",
-      "./js/deckrules.js": "./js/deckrules.js?v=82",
-      "./js/decks.js": "./js/decks.js?v=82",
-      "./js/export.js": "./js/export.js?v=82",
-      "./js/friends.js": "./js/friends.js?v=82",
-      "./js/import-ui.js": "./js/import-ui.js?v=82",
-      "./js/importer.js": "./js/importer.js?v=82",
-      "./js/ledger.js": "./js/ledger.js?v=82",
-      "./js/matches.js": "./js/matches.js?v=82",
-      "./js/merge.js": "./js/merge.js?v=82",
-      "./js/offline.js": "./js/offline.js?v=82",
-      "./js/pricehistory.js": "./js/pricehistory.js?v=82",
-      "./js/prices.js": "./js/prices.js?v=82",
-      "./js/profile.js": "./js/profile.js?v=82",
-      "./js/recognizer.js": "./js/recognizer.js?v=82",
-      "./js/scan.js": "./js/scan.js?v=82",
-      "./js/scanner.js": "./js/scanner.js?v=82",
-      "./js/store.js": "./js/store.js?v=82",
-      "./js/table.js": "./js/table.js?v=82",
-      "./js/testhand.js": "./js/testhand.js?v=82",
-      "./js/trades.js": "./js/trades.js?v=82",
-      "./js/ui.js": "./js/ui.js?v=82"
+      "./js/account-ui.js": "./js/account-ui.js?v=85",
+      "./js/back.js": "./js/back.js?v=85",
+      "./js/backup.js": "./js/backup.js?v=85",
+      "./js/bans.js": "./js/bans.js?v=85",
+      "./js/cardsheet.js": "./js/cardsheet.js?v=85",
+      "./js/cloud.js": "./js/cloud.js?v=85",
+      "./js/collection.js": "./js/collection.js?v=85",
+      "./js/colfilter.js": "./js/colfilter.js?v=85",
+      "./js/colstats.js": "./js/colstats.js?v=85",
+      "./js/deckimage.js": "./js/deckimage.js?v=85",
+      "./js/deckrules.js": "./js/deckrules.js?v=85",
+      "./js/decks.js": "./js/decks.js?v=85",
+      "./js/export.js": "./js/export.js?v=85",
+      "./js/friends.js": "./js/friends.js?v=85",
+      "./js/import-ui.js": "./js/import-ui.js?v=85",
+      "./js/importer.js": "./js/importer.js?v=85",
+      "./js/ledger.js": "./js/ledger.js?v=85",
+      "./js/matches.js": "./js/matches.js?v=85",
+      "./js/merge.js": "./js/merge.js?v=85",
+      "./js/meta.js": "./js/meta.js?v=85",
+      "./js/metarules.js": "./js/metarules.js?v=85",
+      "./js/offline.js": "./js/offline.js?v=85",
+      "./js/pricehistory.js": "./js/pricehistory.js?v=85",
+      "./js/prices.js": "./js/prices.js?v=85",
+      "./js/profile.js": "./js/profile.js?v=85",
+      "./js/recognizer.js": "./js/recognizer.js?v=85",
+      "./js/scan.js": "./js/scan.js?v=85",
+      "./js/scanner.js": "./js/scanner.js?v=85",
+      "./js/store.js": "./js/store.js?v=85",
+      "./js/table.js": "./js/table.js?v=85",
+      "./js/testhand.js": "./js/testhand.js?v=85",
+      "./js/tradepick.js": "./js/tradepick.js?v=85",
+      "./js/trades.js": "./js/trades.js?v=85",
+      "./js/ui.js": "./js/ui.js?v=85"
     }
   }
   </script>
-  <script type="module" src="js/app.js?v=82"></script>
+  <script type="module" src="js/app.js?v=85"></script>
 </body>
 </html>

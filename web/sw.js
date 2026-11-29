@@ -23,7 +23,7 @@
 
 const VERSION = new URL(location.href).searchParams.get('v') || 'dev';
 const SHELL = `rb-sw-shell-${VERSION}`; // página, CSS y JS de esta versión
-const DATA = 'rb-sw-data'; // cards.json, prices.json, index.json, index.bin
+const DATA = 'rb-sw-data'; // cards.json, prices.json, index.json, index.bin, meta.json
 const LIBS = 'rb-sw-libs'; // jsdelivr y la fuente: versiones fijas, no caducan
 const IMAGES = 'rb-sw-thumbs'; // miniaturas, según se ven
 const OURS = (name) => name.startsWith('rb-sw-'); // 'rb-model' (el modelo) es de recognizer.js
@@ -31,7 +31,7 @@ const OURS = (name) => name.startsWith('rb-sw-'); // 'rb-model' (el modelo) es d
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
 const LIB_FILES = [`${ORT}ort.wasm.min.js`, `${ORT}ort-wasm-simd-threaded.mjs`, `${ORT}ort-wasm-simd-threaded.wasm`,
   'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap'];
-const DATA_FILES = ['data/cards.json', 'data/prices.json', 'data/index.json'];
+const DATA_FILES = ['data/cards.json', 'data/prices.json', 'data/index.json', 'data/meta.json'];
 const PAGE_TIMEOUT = 3000;
 // Con mala cobertura las peticiones pueden quedarse colgadas en vez de fallar: pasado este tiempo se
 // usa lo guardado (si lo hay) y lo bajado llega a la caché para la próxima vez.
