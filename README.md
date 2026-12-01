@@ -149,6 +149,10 @@ en una fila. Los perfiles de los amigos usan el mismo aspecto.
 - **Colección:** filtros por set, tipo (incluido "Campeón", que son las unidades Campeón), dominio y
   rareza, con varias opciones a la vez en cada uno (dentro de un filtro vale cualquiera de las
   marcadas; entre filtros, todos), cantidades normales/foil, exportación a Excel/CSV y copia de seguridad en JSON.
+  - **Orden:** por set y número, nombre, cantidad, coste, precio o valor de tus copias. El botón de al
+    lado del desplegable da la vuelta al sentido (Mayor → menor / Menor → mayor, A → Z / Z → A,
+    Primero → último). Al elegir un orden empieza en su sentido de siempre: cantidad, precio y valor de
+    mayor a menor; el resto, de menor a mayor. Las cartas sin precio o sin coste van siempre al final.
   - **Sets:** el progreso de cada set (las cartas numeradas del 1 al total impreso, con al menos una
     copia normal o foil; aparte, «con variantes y showcase»). En cada set, lo que falta y su coste en
     Cardmarket, «Ver en la colección» y, con cuenta, «Añadir las N a Busco». Los sets de promos solo
@@ -404,7 +408,11 @@ logotipos ni ilustraciones de Riot Games: solo el lenguaje visual. Los colores s
 `:root` en `styles.css`, y la capa del tema va al final del archivo.
 
 En portátil y ordenador (desde 768 px), Colección tiene una barra con las pestañas a la izquierda y
-Balance e Historial a la derecha, y las hojas flotan centradas con margen. Desde 1120 px las pestañas
+Sets, Valor, Balance e Historial a la derecha, y las hojas flotan centradas con margen. En «Mis
+mazos», bajo el título, Leyendas, Mazos meta y ¿Qué puedo montar? van a la izquierda e Importar y
+Nuevo mazo a la derecha. Por debajo de 768 px esos botones forman una rejilla de anchos iguales
+(Leyendas | Mazos meta, ¿Qué puedo montar? entero, Importar | Nuevo mazo; desde 600 px, las tres
+herramientas en una fila) en vez de partirse en escalera. Desde 1120 px las pestañas
 pasan al centro de la barra de arriba, las estadísticas y los mazos van a dos columnas y Escanear
 queda en una columna centrada. El recuadro guía del escáner no cambia de
 tamaño ni de posición: `scanner.js` recorta con él.
