@@ -1678,3 +1678,37 @@ button.build-head:hover { background: var(--hover); border-radius: var(--radius)
   .meta-legend .thumb.small { width: 28px; }
   .meta-legend .muted.small { font-size: 11px; }
 }
+
+/* Leyendas por dominio (legends.js). Los colores de dominio solo se usan aquí, para identificar cada dominio. */
+:root {
+  --dom-fury: #c8504a; --dom-calm: #4f9e6c; --dom-mind: #4a86c4;
+  --dom-body: #cf8436; --dom-chaos: #8e62c0; --dom-order: #cdb04a;
+}
+#picker-dialog.legends-sheet { width: min(1100px, calc(100vw - 24px)); }
+@media (max-width: 560px) { #picker-dialog.legends-sheet { width: 100%; } }
+.legend-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; }
+.legend-filter button {
+  border: 0; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer;
+  background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--border);
+}
+.legend-filter button[data-d]::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.legend-filter button.active { box-shadow: inset 0 0 0 1px var(--gold); color: var(--gold-bright); }
+.legend-filter button:focus-visible { outline: 2px solid var(--magic); outline-offset: 2px; }
+.legend-pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; align-items: start; }
+.legend-pair {
+  background: var(--surface-2); border-radius: 6px; padding: 10px 12px 12px; box-shadow: inset 0 0 0 1px var(--line);
+  border-top: 4px solid; border-image: linear-gradient(90deg, var(--d1) 50%, var(--d2) 50%) 1;
+}
+.legend-pair header { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.legend-pair .grow-left { margin-left: auto; font-variant-numeric: tabular-nums; }
+.dom-chip, .legend-filter button[data-d]::before { background: var(--dc); }
+.dom-chip { --dc: var(--muted); border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #12141a; }
+:is(.dom-chip, .legend-filter button)[data-d=Fury] { --dc: var(--dom-fury); } :is(.dom-chip, .legend-filter button)[data-d=Calm] { --dc: var(--dom-calm); } :is(.dom-chip, .legend-filter button)[data-d=Mind] { --dc: var(--dom-mind); }
+:is(.dom-chip, .legend-filter button)[data-d=Body] { --dc: var(--dom-body); } :is(.dom-chip, .legend-filter button)[data-d=Chaos] { --dc: var(--dom-chaos); } :is(.dom-chip, .legend-filter button)[data-d=Order] { --dc: var(--dom-order); }
+.legend-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 10px 8px; }
+.legend-tile { display: flex; flex-direction: column; gap: 1px; min-width: 0; text-align: center; font-size: 13px; }
+.legend-tile .tile-img img { width: 100%; border-radius: 4px; display: block; margin-bottom: 4px; }
+.legend-tile .tile-img:active { transform: scale(.97); }
+.legend-tile strong, .legend-tile .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.legend-tile .small { font-size: 11px; }
+.legend-have { font-size: 11px; color: var(--accent); }

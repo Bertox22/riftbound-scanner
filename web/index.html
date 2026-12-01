@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=85">
+  <link rel="stylesheet" href="styles.css?v=86">
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js"></script>
 </head>
 <body>
@@ -150,6 +150,7 @@
         <div class="section-head">
           <h2>Mis mazos <span id="deck-count" class="muted"></span></h2>
           <div class="actions">
+            <button id="btn-legends" class="btn ghost small" title="Todas las Leyendas del juego agrupadas por sus dos dominios">Leyendas</button>
             <button id="btn-meta" class="btn ghost small" title="Los mazos que han quedado arriba en torneos recientes">Mazos meta</button>
             <button id="btn-buildable" class="btn ghost small" title="Para cada Leyenda, cuánto tienes de su mejor mazo y lo que cuesta lo que falta">¿Qué puedo montar?</button>
             <button id="btn-import-deck" class="btn ghost small">Importar mazo</button>
@@ -230,43 +231,44 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/account-ui.js": "./js/account-ui.js?v=85",
-      "./js/back.js": "./js/back.js?v=85",
-      "./js/backup.js": "./js/backup.js?v=85",
-      "./js/bans.js": "./js/bans.js?v=85",
-      "./js/cardsheet.js": "./js/cardsheet.js?v=85",
-      "./js/cloud.js": "./js/cloud.js?v=85",
-      "./js/collection.js": "./js/collection.js?v=85",
-      "./js/colfilter.js": "./js/colfilter.js?v=85",
-      "./js/colstats.js": "./js/colstats.js?v=85",
-      "./js/deckimage.js": "./js/deckimage.js?v=85",
-      "./js/deckrules.js": "./js/deckrules.js?v=85",
-      "./js/decks.js": "./js/decks.js?v=85",
-      "./js/export.js": "./js/export.js?v=85",
-      "./js/friends.js": "./js/friends.js?v=85",
-      "./js/import-ui.js": "./js/import-ui.js?v=85",
-      "./js/importer.js": "./js/importer.js?v=85",
-      "./js/ledger.js": "./js/ledger.js?v=85",
-      "./js/matches.js": "./js/matches.js?v=85",
-      "./js/merge.js": "./js/merge.js?v=85",
-      "./js/meta.js": "./js/meta.js?v=85",
-      "./js/metarules.js": "./js/metarules.js?v=85",
-      "./js/offline.js": "./js/offline.js?v=85",
-      "./js/pricehistory.js": "./js/pricehistory.js?v=85",
-      "./js/prices.js": "./js/prices.js?v=85",
-      "./js/profile.js": "./js/profile.js?v=85",
-      "./js/recognizer.js": "./js/recognizer.js?v=85",
-      "./js/scan.js": "./js/scan.js?v=85",
-      "./js/scanner.js": "./js/scanner.js?v=85",
-      "./js/store.js": "./js/store.js?v=85",
-      "./js/table.js": "./js/table.js?v=85",
-      "./js/testhand.js": "./js/testhand.js?v=85",
-      "./js/tradepick.js": "./js/tradepick.js?v=85",
-      "./js/trades.js": "./js/trades.js?v=85",
-      "./js/ui.js": "./js/ui.js?v=85"
+      "./js/account-ui.js": "./js/account-ui.js?v=86",
+      "./js/back.js": "./js/back.js?v=86",
+      "./js/backup.js": "./js/backup.js?v=86",
+      "./js/bans.js": "./js/bans.js?v=86",
+      "./js/cardsheet.js": "./js/cardsheet.js?v=86",
+      "./js/cloud.js": "./js/cloud.js?v=86",
+      "./js/collection.js": "./js/collection.js?v=86",
+      "./js/colfilter.js": "./js/colfilter.js?v=86",
+      "./js/colstats.js": "./js/colstats.js?v=86",
+      "./js/deckimage.js": "./js/deckimage.js?v=86",
+      "./js/deckrules.js": "./js/deckrules.js?v=86",
+      "./js/decks.js": "./js/decks.js?v=86",
+      "./js/export.js": "./js/export.js?v=86",
+      "./js/friends.js": "./js/friends.js?v=86",
+      "./js/import-ui.js": "./js/import-ui.js?v=86",
+      "./js/importer.js": "./js/importer.js?v=86",
+      "./js/ledger.js": "./js/ledger.js?v=86",
+      "./js/matches.js": "./js/matches.js?v=86",
+      "./js/merge.js": "./js/merge.js?v=86",
+      "./js/legends.js": "./js/legends.js?v=86",
+      "./js/meta.js": "./js/meta.js?v=86",
+      "./js/metarules.js": "./js/metarules.js?v=86",
+      "./js/offline.js": "./js/offline.js?v=86",
+      "./js/pricehistory.js": "./js/pricehistory.js?v=86",
+      "./js/prices.js": "./js/prices.js?v=86",
+      "./js/profile.js": "./js/profile.js?v=86",
+      "./js/recognizer.js": "./js/recognizer.js?v=86",
+      "./js/scan.js": "./js/scan.js?v=86",
+      "./js/scanner.js": "./js/scanner.js?v=86",
+      "./js/store.js": "./js/store.js?v=86",
+      "./js/table.js": "./js/table.js?v=86",
+      "./js/testhand.js": "./js/testhand.js?v=86",
+      "./js/tradepick.js": "./js/tradepick.js?v=86",
+      "./js/trades.js": "./js/trades.js?v=86",
+      "./js/ui.js": "./js/ui.js?v=86"
     }
   }
   </script>
-  <script type="module" src="js/app.js?v=85"></script>
+  <script type="module" src="js/app.js?v=86"></script>
 </body>
 </html>

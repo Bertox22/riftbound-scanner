@@ -6,6 +6,7 @@ import { Recognizer } from './recognizer.js';
 import { store } from './store.js';
 import { initDecks } from './decks.js';
 import { initMeta } from './meta.js';
+import { initLegends } from './legends.js';
 import { initImport } from './import-ui.js';
 import { initAccount } from './account-ui.js';
 import { initMatches } from './matches.js';
@@ -82,6 +83,7 @@ for (const dlg of document.querySelectorAll('dialog')) {
 
 initDecks({ cards, byId, openCard });
 initMeta({ cards, byId, openCard });
+initLegends({ cards, openCard });
 initImport({ cards, byId, openCard });
 initMatches({ cards, byId, openCard });
 initProfile({ cards, byId, openCard, showView });

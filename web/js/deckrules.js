@@ -209,3 +209,32 @@ export function fitCounter(cards, owned) {
     return fit;
   };
 }
+
+// ---------- Leyendas por dominio ----------
+
+export const DOMAINS = ['Fury', 'Calm', 'Mind', 'Body', 'Chaos', 'Order'];
+
+/**
+ * Todas las Leyendas del juego, una por nombre (sin «(Metal)», «(Signature)», « - Starter»…), agrupadas por
+ * su pareja de dominios en el orden de DOMAINS. Devuelve las 15 parejas aunque alguna esté vacía:
+ * [{ domains: [a, b], legends: [{ key, card, prints: [ids] }] }]. card = la impresión Rare (la normal).
+ */
+export function legendsByDomain(cards) {
+  const byKey = new Map();
+  const rank = (c) => (c.rarity === 'Rare' ? 0 : 1) * 2 + (baseName(c) === c.name ? 0 : 1);
+  for (const c of cards) {
+    if (c.type !== 'Legend') continue;
+    const key = legendKey(c).toLowerCase(); // «Rek'Sai» y «Rek'sai (Metal)» son la misma
+    const cur = byKey.get(key);
+    if (!cur) { byKey.set(key, { key: legendKey(c), card: c, prints: [c.id] }); continue; }
+    cur.prints.push(c.id);
+    if (rank(c) < rank(cur.card) || (rank(c) === rank(cur.card) && c.id < cur.card.id)) { cur.card = c; cur.key = legendKey(c); }
+  }
+  const pairs = DOMAINS.flatMap((a, i) => DOMAINS.slice(i + 1).map((b) => ({ domains: [a, b], legends: [] })));
+  for (const l of byKey.values()) {
+    const d = [...l.card.domain].sort((x, y) => DOMAINS.indexOf(x) - DOMAINS.indexOf(y)).join('/');
+    pairs.find((p) => p.domains.join('/') === d)?.legends.push(l);
+  }
+  for (const p of pairs) p.legends.sort((x, y) => x.key.localeCompare(y.key));
+  return pairs;
+}
