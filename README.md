@@ -7,6 +7,11 @@ funciona sin conexión.
 
 **App:** https://bertox22.github.io/riftbound-scanner/
 
+**Novedades de la versión 86:** **Leyendas** en Mazos: todas las Leyendas del juego agrupadas por su
+pareja de dominios (Furia + Calma, Furia + Mente…), una por nombre sin contar las variantes. Se puede
+filtrar por un dominio, las que tienes llevan «✓ La tienes» y al tocar una se abre su ficha. Sale de los
+datos de cartas, así que las Leyendas nuevas aparecen solas.
+
 **Novedades de la versión 85:** los **filtros de Colección admiten varias opciones a la vez**: por
 ejemplo Furia y Calma en dominio, varios sets, varios tipos o varias rarezas. Dentro de una categoría
 vale cualquiera de las marcadas y entre categorías se cumplen todas (Furia o Calma, y además Rara o
@@ -198,6 +203,8 @@ en una fila. Los perfiles de los amigos usan el mismo aspecto.
     de los cambios aún sin guardar y reparte las partidas del mazo por versión según su fecha, con su
     balance. Hasta 20 versiones. Se sincronizan con la cuenta y se ven igual que el mazo (las notas
     también las ve quien vea el mazo compartido).
+  - **Leyendas** (botón en «Mis mazos»): las Leyendas del juego por pareja de dominios, con filtro por
+    dominio, cuáles tienes y la ficha de cada una al tocarla.
   - **Mazos meta** (botón en «Mis mazos»): los mazos que han quedado arriba en torneos de construido
     de los últimos 30 días, sacados cada noche de riftbound.gg (top 8 con 32 jugadores o más, top 4 con
     16 o más, el ganador si hay menos). Las Leyendas más jugadas (% de esos mazos y torneos ganados),
@@ -424,6 +431,7 @@ web/                 la app (estática, se puede publicar tal cual)
                      colstats.js (resumen, cartas quitadas, progreso por set y valor), cardsheet.js (ficha
                      de carta), offline.js (sin conexión), decks.js y deckrules.js (mazos y sus reglas),
                      meta.js y metarules.js (mazos meta),
+                     legends.js (Leyendas por dominio),
                      bans.js (cartas baneadas), matches.js (partidas),
                      cloud.js, merge.js y account-ui.js (cuenta y sincronización), profile.js (página de
                      perfil), friends.js (seguir y amigos), trades.js y tradepick.js (intercambios), table.js (mesa), ledger.js (balance), store.js (localStorage),
