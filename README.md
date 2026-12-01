@@ -7,6 +7,12 @@ funciona sin conexión.
 
 **App:** https://bertox22.github.io/riftbound-scanner/
 
+**Novedades de la versión 87:** el **orden de Colección se puede invertir**: junto al desplegable hay un
+botón que cambia entre mayor → menor y menor → mayor (A → Z y Z → A en el nombre). Cada orden empieza en
+su sentido de siempre (lo caro, lo que más tienes y lo que más vale, primero) y las cartas sin precio o
+sin coste van siempre al final. En «Mis mazos», Leyendas, Mazos meta y ¿Qué puedo montar? van a la
+izquierda e Importar y Nuevo mazo a la derecha; en el móvil, en una rejilla de botones iguales.
+
 **Novedades de la versión 86:** **Leyendas** en Mazos: todas las Leyendas del juego agrupadas por su
 pareja de dominios (Furia + Calma, Furia + Mente…), una por nombre sin contar las variantes. Se puede
 filtrar por un dominio, las que tienes llevan «✓ La tienes» y al tocar una se abre su ficha. Sale de los
@@ -333,7 +339,7 @@ TCGplayer ($) de riftbound.gg. Cada copia vale lo más bajo entre el *Price Tren
 media de venta de 7 y de 30 días, en normal o en foil según la copia (las cartas que solo existen en
 foil, como las Showcase, siempre en foil). Así una venta suelta muy cara o muy barata no dispara el
 precio, sobre todo en cartas de céntimos. La guía se publica una vez al día, así que el precio puede
-ir hasta un día por detrás de la web de Cardmarket. La colección muestra el precio de cada carta y el valor total, se puede ordenar por precio, el escáner
+ir hasta un día por detrás de la web de Cardmarket. La colección muestra el precio de cada carta y el valor total, se puede ordenar por precio (de más cara a más barata o al revés), el escáner
 avisa cuando una carta vale 5 € o más (o cuando existe una versión con la misma ilustración mucho más
 cara, como las Showcase firmadas) y las exportaciones llevan las columnas "Precio €" y "Valor €".
 Cada noche también se añade el día a `web/data/price-history.json` (un precio por carta y día, en

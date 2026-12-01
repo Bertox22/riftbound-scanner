@@ -234,6 +234,25 @@ select option { background: var(--surface); color: var(--text); }
 .toggle input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin: 28px 0 12px; }
+/* Mis mazos. Móvil: una rejilla de 6 columnas con botones del mismo ancho, sin escalones:
+     Leyendas | Mazos meta
+     ¿Qué puedo montar?            (desde 600 px, las tres herramientas en una fila)
+     Importar | Nuevo mazo
+   Desde 768 px: el título en su línea y debajo las herramientas a la izquierda e Importar · Nuevo mazo
+   a la derecha, como la barra de Colección. */
+.deck-list-head { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.deck-list-head h2 { grid-column: 1 / -1; }
+.deck-list-head .actions { display: contents; }
+.deck-list-head .btn { grid-column: span 3; justify-content: center; white-space: nowrap; }
+.deck-list-head #btn-buildable { grid-column: span 6; }
+@media (min-width: 600px) { .deck-list-head .deck-tools .btn, .deck-list-head #btn-buildable { grid-column: span 2; } }
+@media (min-width: 768px) {
+  .deck-list-head { display: flex; }
+  .deck-list-head h2 { flex-basis: 100%; }
+  .deck-list-head .actions { display: flex; }
+  .deck-list-head .btn, .deck-list-head #btn-buildable { grid-column: auto; }
+  .deck-list-head .deck-create { margin-left: auto; }
+}
 
 /* Cámara
    Ojo: scanner.js recorta la imagen con el rectángulo de .guide, así que su posición, tamaño
@@ -331,6 +350,12 @@ select option { background: var(--surface); color: var(--text); }
   .filter-row { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
   .filter-row select, .filter-row input { flex: 1 1 160px; max-width: none; }
 }
+/* Orden: el desplegable y, pegado a él, el botón que da la vuelta al sentido. */
+.sort-control { display: flex; flex: none; align-items: stretch; }
+.sort-control select { flex: 1 1 auto; min-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.sort-control .sort-dir { flex: none; white-space: nowrap; border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 0; padding: 0 14px; }
+@media (min-width: 640px) { .sort-control { flex: 1 1 280px; } }
+#filters-dialog .sort-control { width: 100%; }
 #col-summary { margin: 14px 0 4px; color: var(--muted); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 16px 10px; margin-top: 8px; }
 .grid > p { grid-column: 1 / -1; text-align: center; color: var(--faint); padding: 32px 16px; margin: 0; background: var(--surface); border-radius: 16px; }

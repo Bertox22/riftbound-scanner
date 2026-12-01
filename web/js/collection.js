@@ -9,8 +9,23 @@ import { $, el, toast, cardImg, cardCode, download, foilBadge, banBadge, DOMAIN_
 import { defaultFilters, normalizeFilters, cardMatches, activeFilters, removeFilter, toggleValue, summaryText } from './colfilter.js';
 
 let cards, openCard;
+let cardIndex; // id → posición en la lista de cartas (que ya va por set y número)
 
-const col = { q: '', sort: 'set', ...defaultFilters() };
+const col = { q: '', sort: 'set', desc: false, ...defaultFilters() };
+
+// Cada orden empieza en su sentido natural (lo caro, lo que más tengo y lo que más vale, primero; el
+// resto, de menor a mayor) y el botón de al lado lo da la vuelta.
+const SORT_DESC_FIRST = new Set(['qty', 'price', 'value']);
+const SORT_DIR_TEXT = { name: ['A → Z', 'Z → A'], set: ['Primero → último', 'Último → primero'] };
+const DEFAULT_DIR_TEXT = ['Menor → mayor', 'Mayor → menor'];
+
+function syncSortDir() {
+  const [asc, desc] = SORT_DIR_TEXT[col.sort] || DEFAULT_DIR_TEXT;
+  const btn = $('#col-sort-dir');
+  btn.textContent = col.desc ? desc : asc;
+  btn.title = `Cambiar a ${col.desc ? asc : desc}`;
+  btn.setAttribute('aria-label', `Sentido del orden: ${col.desc ? desc : asc}. Pulsa para cambiarlo.`);
+}
 
 // ---------- Filtros ----------
 // Set, tipo, dominio y rareza admiten varias opciones (la lógica está en colfilter.js). En el ordenador
@@ -144,13 +159,16 @@ export function renderCollection(keepLimit = false) {
   const has = (c) => store.owned(c.id) > 0 || justEmptied.has(c.id);
   let list = cards.filter((c) => cardMatches(c, col, { has, banned: banInfo }) &&
     (!q || `${c.name} ${c.tags.join(' ')} ${c.text} ${cardCode(c)}`.toLowerCase().includes(q)));
+  // Cada orden, de menor a mayor; `dir` lo invierte. Lo que no tiene coste o precio va siempre al final.
+  const dir = col.desc ? -1 : 1;
+  const missingLast = (x, y) => (x == null) - (y == null) || (x == null ? 0 : dir * (x - y));
   const sorters = {
-    set: (a, b) => 0,
-    name: (a, b) => a.name.localeCompare(b.name),
-    qty: (a, b) => store.owned(b.id) - store.owned(a.id),
-    energy: (a, b) => (a.energy ?? 99) - (b.energy ?? 99) || a.name.localeCompare(b.name),
-    price: (a, b) => (unitPrice(b.id) ?? -1) - (unitPrice(a.id) ?? -1),
-    value: (a, b) => entryValue(b.id, store.collection[b.id]) - entryValue(a.id, store.collection[a.id]) || (unitPrice(b.id) ?? -1) - (unitPrice(a.id) ?? -1),
+    set: (a, b) => dir * (cardIndex.get(a.id) - cardIndex.get(b.id)),
+    name: (a, b) => dir * a.name.localeCompare(b.name),
+    qty: (a, b) => dir * (store.owned(a.id) - store.owned(b.id)),
+    energy: (a, b) => missingLast(a.energy, b.energy) || a.name.localeCompare(b.name),
+    price: (a, b) => missingLast(unitPrice(a.id), unitPrice(b.id)),
+    value: (a, b) => dir * (entryValue(a.id, store.collection[a.id]) - entryValue(b.id, store.collection[b.id])) || missingLast(unitPrice(a.id), unitPrice(b.id)),
   };
   list = [...list].sort(sorters[col.sort]);
 
@@ -190,6 +208,7 @@ export function renderCollection(keepLimit = false) {
 
 export function initCollection(ctx) {
   ({ cards, openCard } = ctx);
+  cardIndex = new Map(cards.map((c, i) => [c.id, i]));
   const { sets } = ctx;
   buildMulti($('#col-set'), sets.map(([id, name]) => [id, `${name} (${id})`]));
   // En el orden de TYPE_ES ("Campeón" justo después de "Unidad"); los tipos desconocidos, al final.
@@ -200,9 +219,15 @@ export function initCollection(ctx) {
   const rarities = new Set(cards.map((c) => c.rarity));
   buildMulti($('#col-rarity'), [...Object.keys(RARITY_ES).filter((r) => rarities.has(r)), ...[...rarities].filter((r) => !(r in RARITY_ES))]
     .map((r) => [r, RARITY_ES[r] || r]));
-  for (const [key, sel, ev] of [['q', '#col-search', 'input'], ['sort', '#col-sort', 'change']]) {
-    $(sel).addEventListener(ev, (e) => { col[key] = e.target.value; renderCollection(); });
-  }
+  $('#col-search').addEventListener('input', (e) => { col.q = e.target.value; renderCollection(); });
+  $('#col-sort').addEventListener('change', (e) => {
+    col.sort = e.target.value;
+    col.desc = SORT_DESC_FIRST.has(col.sort);
+    syncSortDir();
+    renderCollection();
+  });
+  $('#col-sort-dir').addEventListener('click', () => { col.desc = !col.desc; syncSortDir(); renderCollection(); });
+  syncSortDir();
   for (const [key, sel] of Object.entries(TOGGLES)) $(sel).addEventListener('change', (e) => { col[key] = e.target.checked; renderCollection(); });
   // Los desplegables se cierran al pulsar fuera, con Escape (el foco vuelve a su botón) o al salir con el tabulador.
   document.addEventListener('click', (e) => { if (!e.target.closest('.multi')) closeMenus(); });
