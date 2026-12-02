@@ -7,7 +7,7 @@ import { $, el, toast, cardImg, DOMAIN_ES } from './ui.js';
 import { eur } from './prices.js';
 import { legendKey, champTag } from './deckrules.js';
 import { metaDecks, metaLegends, filterMeta, placeText } from './metarules.js';
-import { missingFor, missingDetails, copyToMyDecks } from './decks.js';
+import { missingFor, missingDetails, copyToMyDecks, copyDeckList } from './decks.js';
 import { deckSections } from './profile.js';
 import { openTestHand } from './testhand.js';
 
@@ -30,12 +30,14 @@ const dateText = (iso, year = false) => new Date(`${iso}T12:00:00`).toLocaleDate
 const domains = (legend) => legend.domain.map((d) => DOMAIN_ES[d] || d).join(' / ');
 const eventLine = (d) => `${d.event.name} · ${d.event.players} jugadores · ${dateText(d.event.date)}`;
 
+/** Nombre de un mazo meta (no tienen nombre propio): «Akali · 1.º Torneo X». */
+export const metaName = (d) => `${champTag(d.legendCard) ?? legendKey(d.legendCard)} · ${placeText(d.place)} ${d.event.name}`;
+
 /** Copia un mazo meta a tus mazos, con su origen en las notas. Devuelve false si no cabe. */
 export function metaCopy(d) {
-  const champ = champTag(d.legendCard) ?? legendKey(d.legendCard);
   const notes = `${placeText(d.place)} de ${d.event.players} en «${d.event.name}» (${dateText(d.event.date, true)}), jugado por ${d.player || 'un jugador anónimo'}.\n`
     + `Lista de riftbound.gg: ${SOURCE}${d.event.slug}`;
-  return copyToMyDecks(d, 'riftbound.gg', { name: `${champ} · ${placeText(d.place)} ${d.event.name}`, notes });
+  return copyToMyDecks(d, 'riftbound.gg', { name: metaName(d), notes });
 }
 
 /**
@@ -60,6 +62,7 @@ export function openMeta(filter = {}) {
   const copyButton = (d, cls = 'btn primary small') => el('button', {
     class: cls, onclick: () => { if (metaCopy(d)) { dlg.close(); toast('Mazo copiado a tus mazos'); } },
   }, 'Copiar a mis mazos');
+  const listButton = (d) => el('button', { class: 'btn ghost small', onclick: () => copyDeckList(d, metaName(d)) }, 'Copiar lista');
 
   // ---- Una lista entera ----
   const drawDeck = (d) => {
@@ -71,6 +74,7 @@ export function openMeta(filter = {}) {
       missingDetails(p, { okText: '✓ Tienes todas las cartas de este mazo en tu colección.' }),
       el('div', { class: 'actions' },
         copyButton(d),
+        listButton(d),
         el('button', { class: 'btn ghost small', onclick: () => openTestHand(d, ctx.byId) }, 'Mano de prueba'),
         el('a', { class: 'btn ghost small', href: SOURCE + d.event.slug, target: '_blank', rel: 'noopener' }, 'Ver el torneo')),
       ...deckSections(d),
@@ -117,6 +121,7 @@ export function openMeta(filter = {}) {
         el('div', { class: 'actions' },
           el('button', { class: 'btn ghost small', onclick: () => { viewing = d; drawDeck(d); } }, 'Ver lista'),
           copyButton(d, 'btn ghost small'),
+          listButton(d),
           el('button', { class: 'btn ghost small', onclick: () => openTestHand(d, ctx.byId) }, 'Mano de prueba'))));
   };
 

@@ -3,7 +3,7 @@
 // mazos compartidos y tamaño de la colección (estas dos últimas, si el perfil es público).
 
 import { $, el, toast, cardImg, DOMAIN_ES } from './ui.js';
-import { missingFor, missingDetails, copyToMyDecks } from './decks.js';
+import { missingFor, missingDetails, copyToMyDecks, copyDeckList } from './decks.js';
 import { openTestHand } from './testhand.js';
 import { shareDeckImage } from './deckimage.js';
 import { store } from './store.js';
@@ -370,6 +370,7 @@ function openDeck(deck) {
           if (copyToMyDecks(deck, owner)) { dlg.close(); toast('Mazo copiado a tus mazos'); }
         },
       }, 'Copiar a mis mazos'),
+      el('button', { class: 'btn ghost small', onclick: () => copyDeckList(deck) }, 'Copiar lista'),
       el('button', { class: 'btn ghost small', onclick: () => openTestHand(deck, ctx.byId) }, 'Mano de prueba'),
       el('button', { class: 'btn ghost small', onclick: () => shareDeckImage(deck, ctx.byId, owner) }, 'Compartir imagen'),
       el('button', { class: 'btn ghost small', onclick: () => copyProfileLink(owner, deck.id) }, 'Copiar enlace del mazo')),

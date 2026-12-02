@@ -7,6 +7,13 @@ funciona sin conexión.
 
 **App:** https://bertox22.github.io/riftbound-scanner/
 
+**Novedades de la versión 88:** **«Copiar lista» en los mazos que no son tuyos**: en el mazo de un amigo
+(su perfil), en los **mazos meta** (la fila y la lista entera) y en «¿Qué mazos puedo montar?», junto a
+«Copiar a mis mazos». Copia la lista en texto para pegarla donde quieras (WhatsApp, Discord…) sin
+añadirla a tus mazos, y se puede volver a importar. Los mazos meta salen con un nombre como
+«Master Yi · 1.º Guangzhou City Challenge…». Si el navegador no deja usar el portapapeles, copia por
+otra vía; si tampoco puede, avisa.
+
 **Novedades de la versión 87:** el **orden de Colección se puede invertir**: junto al desplegable hay un
 botón que cambia entre mayor → menor y menor → mayor (A → Z y Z → A en el nombre). Cada orden empieza en
 su sentido de siempre (lo caro, lo que más tienes y lo que más vale, primero) y las cartas sin precio o

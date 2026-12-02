@@ -7,7 +7,7 @@ import { exportDeckExcel, exportDeckCsv, exportAllDecksExcel, exportAllDecksCsv,
 import { unitPrice, eur } from './prices.js';
 import { deckRecord, newMatch, record, recordText, rateText, countText } from './matches.js';
 import { cloud, fetchVisibleDecks } from './cloud.js';
-import { loadMeta, metaCopy, openMeta } from './meta.js';
+import { loadMeta, metaCopy, metaName, openMeta } from './meta.js';
 import { copyProfileLink } from './profile.js';
 import { wantButton } from './trades.js';
 import { openTestHand } from './testhand.js';
@@ -102,6 +102,27 @@ function addToDeck(card, delta = 1) {
 /** La lista del mazo en texto, con las cartas de esta app. */
 export const exportText = (deck) => deckText(deck, ctx.byId);
 
+/**
+ * Copia la lista de un mazo (tuyo, de un amigo o meta) para pegarla donde sea; se puede volver a
+ * importar. `name` es el título de la lista (los mazos meta no tienen nombre propio).
+ */
+export async function copyDeckList(deck, name = deck.name) {
+  const text = exportText({ ...deck, name: name || 'Mazo' });
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // Sin la API del portapapeles (permiso denegado, navegador antiguo): un textarea seleccionado y
+    // «copy». Va dentro de la hoja abierta, si la hay: lo de fuera de un diálogo modal no se puede enfocar.
+    const ta = el('textarea', { readonly: true, style: 'position:fixed;opacity:0;pointer-events:none' }, text);
+    (document.querySelector('dialog[open]') ?? document.body).append(ta);
+    ta.select();
+    const ok = document.execCommand?.('copy');
+    ta.remove();
+    if (!ok) { toast('No se pudo copiar: usa «Texto» para descargarla.'); return; }
+  }
+  toast('Lista copiada');
+}
+
 // ---------- Vistas ----------
 
 /** Datos que necesita el exportador: cartas, cuántas tienes de cada una y la validación. */
@@ -120,10 +141,7 @@ function exportSheet(deck) {
       option('Texto (.txt)', 'La lista del mazo; se puede volver a importar.', () => download(`${deck.name}.txt`, exportText(deck))),
       option('Excel (.xlsx)', 'El mazo completo por secciones, resumen y detalle.', () => exportDeckExcel(deck, exportCtx())),
       option('CSV (.csv)', 'Tabla con todas las columnas de cada carta.', () => exportDeckCsv(deck, exportCtx())),
-      option('Copiar lista', 'Copia el texto para pegarlo donde quieras.', async () => {
-        await navigator.clipboard.writeText(exportText(deck));
-        toast('Lista copiada');
-      }),
+      option('Copiar lista', 'Copia el texto para pegarlo donde quieras.', () => copyDeckList(deck)),
     ),
   );
   dlg.showModal();
@@ -844,9 +862,11 @@ export function openBuildable() {
         missingDetails(p, { open: true, okText: '✓ Tienes todas las cartas de este mazo.' }),
         el('div', { class: 'actions' }, r.owner?.meta
           ? [el('button', { class: 'btn primary small', onclick: () => { if (metaCopy(r.deck)) { dlg.close(); toast('Mazo copiado a tus mazos'); } } }, 'Copiar a mis mazos'),
+            el('button', { class: 'btn ghost small', onclick: () => copyDeckList(r.deck, metaName(r.deck)) }, 'Copiar lista'),
             el('button', { class: 'btn ghost small', onclick: () => openMeta({ legend: key }) }, `Mazos meta de ${champTag(r.legend) ?? key}`)]
           : r.owner
-            ? el('button', { class: 'btn primary small', onclick: () => { if (copyToMyDecks(r.deck, r.owner.username ?? 'otro jugador')) { dlg.close(); toast('Mazo copiado a tus mazos'); } } }, 'Copiar a mis mazos')
+            ? [el('button', { class: 'btn primary small', onclick: () => { if (copyToMyDecks(r.deck, r.owner.username ?? 'otro jugador')) { dlg.close(); toast('Mazo copiado a tus mazos'); } } }, 'Copiar a mis mazos'),
+              el('button', { class: 'btn ghost small', onclick: () => copyDeckList(r.deck) }, 'Copiar lista')]
             : el('button', { class: 'btn primary small', onclick: () => { dlg.close(); openEditor(r.deck); } }, 'Abrir mazo'))));
   };
 
