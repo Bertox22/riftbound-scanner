@@ -211,7 +211,7 @@ const field = (label, ...children) => el('label', { class: 'match-field' }, el('
 function openForm(kind) {
   const dlg = $('#picker-dialog');
   const selling = kind === 'sell';
-  const f = { what: selling ? 'card' : 'product', card: null, foil: false, q: '' };
+  const f = { what: 'card', card: null, foil: false, q: '' };
 
   const labels = [...new Set(store.ledger.filter((m) => !isTrade(m)).map((m) => m.label).filter(Boolean))];
   const labelInput = el('input', { placeholder: selling ? 'Caja Radiance sin abrir' : 'Caja Vendetta', maxlength: 120, list: 'ledger-labels', oninput: update });
@@ -314,7 +314,7 @@ function openForm(kind) {
       el('h2', { text: selling ? 'Añadir venta' : 'Añadir compra' }),
       el('button', { class: 'icon-btn', title: 'Cerrar', 'aria-label': 'Cerrar', onclick: () => dlg.close() }, '✕')),
     el('div', { class: 'ledger-form' },
-      segmented(() => [['product', 'Producto'], ['card', 'Carta']], () => f.what, (v) => { f.what = v; update(); }),
+      segmented(() => [['card', 'Carta'], ['product', 'Producto']], () => f.what, (v) => { f.what = v; update(); }),
       productZone,
       cardZone,
       el('div', { class: 'ledger-form-row' },
