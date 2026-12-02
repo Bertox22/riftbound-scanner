@@ -176,8 +176,8 @@ en una fila. Los perfiles de los amigos usan el mismo aspecto.
   - **Historial:** las cartas que has quitado (cuántas, si eran foil, cuándo y desde dónde: la
     colección, la ficha, el escáner u otro dispositivo), cada una con «Deshacer». Con cuenta también
     salen las que se quedaron a 0 en la nube, para recuperar las quitadas antes del historial.
-  - **Balance:** apuntas a mano lo que compras y vendes, ya sean productos (una caja, sobres…) o
-    cartas sueltas, con cantidad, precio por unidad y fecha, y ves el total (dos cajas a 35 € y una a
+  - **Balance:** apuntas a mano lo que compras y vendes, ya sean cartas sueltas (la hoja se abre en
+    Carta) o productos (una caja, sobres…), con cantidad, precio por unidad y fecha, y ves el total (dos cajas a 35 € y una a
     35 € son −105 €; vender una carta por 6 € lo deja en −99 €). Solo se venden cartas que tienes:
     salen de la colección, quedan en el Historial como «venta» y vuelven si borras la venta. Comprar una
     carta no la añade: avisa «No la has incluido en la colección» hasta que la tengas, con un botón
