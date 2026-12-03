@@ -7,6 +7,12 @@ funciona sin conexión.
 
 **App:** https://bertox22.github.io/riftbound-scanner/
 
+**Novedades de la versión 90:** **«Lista completa» en el progreso de cada set** (Colección → Sets → un
+set): además de «Lo que falta», todas las cartas del set en el orden del álbum (cada variante detrás de
+su carta; runas, tokens y especiales al final), 3 por fila en el móvil como una hoja de 9. Las que tienes
+se ven normales con sus copias (✦ si hay foil); las que te faltan, en gris. Entra con las variantes, que
+también van en el álbum. Tocar una carta abre su ficha.
+
 **Novedades de la versión 88:** **«Copiar lista» en los mazos que no son tuyos**: en el mazo de un amigo
 (su perfil), en los **mazos meta** (la fila y la lista entera) y en «¿Qué mazos puedo montar?», junto a
 «Copiar a mis mazos». Copia la lista en texto para pegarla donde quieras (WhatsApp, Discord…) sin
@@ -163,7 +169,8 @@ en una fila. Los perfiles de los amigos usan el mismo aspecto.
   - **Sets:** el progreso de cada set (las cartas numeradas del 1 al total impreso, con al menos una
     copia normal o foil; aparte, «con variantes y showcase»). En cada set, lo que falta y su coste en
     Cardmarket, «Ver en la colección» y, con cuenta, «Añadir las N a Busco». Los sets de promos solo
-    dicen cuántas tienes.
+    dicen cuántas tienes. «Lista completa» enseña el set entero en orden de álbum, con las que
+    faltan en gris.
   - **Valor:** cómo ha cambiado el valor de tu colección (7 días, 30 días o todo) y tus cartas que
     más suben y más bajan. Se calcula con las cartas que tienes hoy y el precio de cada día, así que no
     tiene huecos. La ficha de cada carta lleva la gráfica de su precio.
