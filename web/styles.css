@@ -811,6 +811,19 @@ dialog input[type=date]:focus { outline: none; border-color: var(--muted); }
 .set-count, .set-big { color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .set-big { font-size: 28px; font-weight: 600; margin: 4px 0 0; }
 .set-scope { margin: 12px 0 4px; }
+.set-mode { margin: 14px 0 10px; }
+.set-mode button { flex: 1; }
+/* Lista completa del set, en el orden del álbum: 3 por fila en el móvil (como una hoja de 9). Las que
+   faltan, apagadas y en gris. */
+.album-grid { list-style: none; padding: 0; margin: 0 0 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; }
+.album-tile { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.album-img { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 6px; }
+.album-img .thumb { border-radius: 6px; }
+.album-tile.missing .thumb { filter: grayscale(1); opacity: .55; }
+.album-tile.missing .album-code { color: var(--muted); opacity: .7; }
+.album-qty { position: absolute; right: 4px; bottom: 4px; padding: 1px 6px; border-radius: 999px; background: rgba(0, 0, 0, .75); color: var(--accent); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.album-code { font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (min-width: 561px) { .album-grid { grid-template-columns: repeat(4, 1fr); } }
 .set-row .rate-bar { background: var(--surface); margin: 8px 0 6px; }
 .history-done { color: var(--ok); font-size: 13px; white-space: nowrap; }
 .line-chart-wrap { margin: 8px 0 12px; }
@@ -1158,7 +1171,7 @@ dialog > .dialog-head:first-child {
 @media (min-width: 561px) {
   dialog { --pad: 28px; max-height: calc(100dvh - 120px); }
   .dialog-head h2 { font-size: 22px; letter-spacing: -.01em; }
-  #balance-dialog, #match-dialog, #picker-dialog:has(.history-list), #picker-dialog:has(.ledger-form) { max-width: 600px; }
+  #balance-dialog, #match-dialog, #picker-dialog:has(.history-list), #picker-dialog:has(.album-grid), #picker-dialog:has(.ledger-form) { max-width: 600px; }
   /* Historial y Balance: listas con algo más de aire entre filas. */
   .history-list, .ledger-list { gap: 8px; }
   .history-row { padding: 10px 14px 10px 10px; }

@@ -162,6 +162,25 @@ function progressBar(have, of) {
   return el('div', { class: 'rate-bar' }, el('span', { style: `width:${(100 * have) / of}%` }));
 }
 
+// Orden de álbum: el de la lista de cartas (ya va por número, con cada variante "019a" detrás de su
+// "019"), pero las runas, los tokens y las especiales (ids sin número delante: "r01", "t01", "sp1") al final.
+const albumOrder = (list) => list
+  .map((c, i) => [c, /^\d/.test(c.id.split('-')[1] ?? '') ? 0 : 1, i])
+  .sort((a, b) => a[1] - b[1] || a[2] - b[2])
+  .map(([c]) => c);
+
+function albumTile(c) {
+  const e = store.collection[c.id];
+  const n = (e?.n ?? 0) + (e?.f ?? 0);
+  const img = cardImg(c);
+  return el('li', { class: `album-tile${n ? '' : ' missing'}`, title: `${c.name} · ${cardCode(c)}${n ? ` · tienes ${n}` : ' · te falta'}` },
+    el('button', { class: 'album-img', onclick: () => openCard(c) }, img,
+      n > 0 && el('span', { class: 'album-qty', text: `×${n}${e.f ? ' ✦' : ''}` })),
+    el('span', { class: 'album-code', text: cardCode(c) }));
+}
+
+let setMode = 'missing'; // 'missing' (lo que falta) · 'album' (lista completa en orden); se recuerda mientras dura la página
+
 function openSets(start = null) {
   const dlg = $('#picker-dialog');
   let open = start; // null: la lista de sets · { set, variants, limit }
@@ -174,7 +193,7 @@ function openSets(start = null) {
       const main = s.base ?? s.all;
       const have = haveOf(main);
       return el('li', {},
-        el('button', { class: 'set-row', onclick: () => { open = { set: s, variants: !s.base, limit: SET_PAGE }; draw(); } },
+        el('button', { class: 'set-row', onclick: () => { open = { set: s, variants: !s.base || setMode === 'album', limit: SET_PAGE }; draw(); } },
           el('div', { class: 'set-row-head' },
             el('strong', { text: s.name }),
             el('span', { class: 'set-count', text: s.base ? `${have}/${main.length} · ${pct(have, main.length)}` : `${have}/${main.length}` })),
@@ -189,6 +208,9 @@ function openSets(start = null) {
     const missing = missingOf(list);
     const have = list.length - missing.length;
     const cost = costOf(missing);
+    const album = setMode === 'album';
+    // La lista completa es para ordenar el álbum: entra con las variantes, que también van en él.
+    const mode = (m) => { setMode = m; if (m === 'album' && s.base) open.variants = true; open.limit = SET_PAGE; draw(); };
     return [
       el('div', { class: 'dialog-head' },
         el('button', { class: 'icon-btn', title: 'Volver', 'aria-label': 'Volver', onclick: () => { open = null; draw(); } }, '‹'),
@@ -204,10 +226,17 @@ function openSets(start = null) {
       el('div', { class: 'actions' },
         el('button', { class: 'btn ghost small', onclick: () => { showView('collection'); showSetInCollection(s.id); } }, 'Ver en la colección'), // también desde el resumen, abierto en otra pestaña
         wantButton(missing.map((c) => [c.id, 1]), 'btn primary small')),
-      missing.length > 0 && el('ul', { class: 'history-list' }, ...missing.slice(0, open.limit).map((c) =>
-        historyRow(c, [cardCode(c), RARITY_ES[c.rarity] || c.rarity, unitPrice(c.id) != null && eur(unitPrice(c.id))].filter(Boolean).join(' · '),
-          el('span')))),
-      missing.length > open.limit && el('button', { class: 'btn ghost small more', onclick: () => { open.limit += SET_PAGE; draw(); } }, `Mostrar más (${missing.length - open.limit})`),
+      el('div', { class: 'segmented set-mode' },
+        el('button', { 'aria-checked': String(album), onclick: () => mode('album') }, 'Lista completa'),
+        el('button', { 'aria-checked': String(!album), onclick: () => mode('missing') }, 'Lo que falta')),
+      ...(album
+        ? [el('ol', { class: 'album-grid' }, ...albumOrder(list).map(albumTile))]
+        : [
+          missing.length > 0 && el('ul', { class: 'history-list' }, ...missing.slice(0, open.limit).map((c) =>
+            historyRow(c, [cardCode(c), RARITY_ES[c.rarity] || c.rarity, unitPrice(c.id) != null && eur(unitPrice(c.id))].filter(Boolean).join(' · '),
+              el('span')))),
+          missing.length > open.limit && el('button', { class: 'btn ghost small more', onclick: () => { open.limit += SET_PAGE; draw(); } }, `Mostrar más (${missing.length - open.limit})`),
+        ]),
     ];
   };
 
