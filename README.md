@@ -7,6 +7,10 @@ funciona sin conexión.
 
 **App:** https://bertox22.github.io/riftbound-scanner/
 
+**Novedades de la versión 94 (privacidad):** las notas de tus partidas y las notas y versiones de tus
+mazos solo las ves tú. Antes las podían leer tus amigos (y el rival de esa partida) y, en un mazo
+compartido o con el perfil público, cualquiera. Tus amigos siguen viendo tus mazos y tus partidas.
+
 **Novedades de la versión 93 (escanear y abrir sobres):**
 - **La lista de escaneadas se guarda:** si cierras la app o se recarga, al volver sigue ahí. Encima
   dice cuántas cartas llevas, cuánto valen y cuántas son foil. «Vaciar» pregunta antes (las cartas

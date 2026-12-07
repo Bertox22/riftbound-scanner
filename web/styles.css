@@ -1329,7 +1329,6 @@ dialog > .dialog-head:first-child {
 .version-row.current { box-shadow: inset 3px 0 0 var(--accent); }
 .version-row .grow { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .version-record { color: var(--accent); font-variant-numeric: tabular-nums; }
-.deck-notes-read p { white-space: pre-wrap; margin: 8px 0 0; }
 
 /* =====================================================================================
    Tema «Hextech» (DESIGN.md). Va al final para que mande sobre lo de arriba: la estructura y

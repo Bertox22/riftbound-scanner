@@ -22,6 +22,7 @@ aunque la app aún no las use.
 | `14_privacidad_limites.sql` | — | Partidas de perfiles públicos por la vista `public_matches`, `follows` solo para quien aparece y límite de filas por cuenta |
 | `15_notas_versiones_mazo.sql` | — | Notas y versiones de cada mazo (`decks.notes`, `decks.versions`), con límite de tamaño; sin ellas la app sube los mazos sin esos datos |
 | `16_intercambios_balance.sql` | — | Intercambios en el balance (`ledger.kind = 'trade'`, `ledger.details`); sin él los intercambios se quedan en el dispositivo |
+| `17_privacidad_notas.sql` | — | Las notas de partidas y las notas y versiones de mazos, solo para su dueño: lo de otros se lee de las vistas `shared_decks` y `friend_matches`. Ejecutar después de publicar la app v94 |
 
 Las cartas no están en la base de datos: siguen en `web/data/cards.json`. Las tablas guardan el id
 de la carta (`ven-116-166`) y la app lo cruza con ese archivo, como hace hoy con el `localStorage`.
@@ -51,8 +52,10 @@ de la carta (`ven-116-166`) y la app lo cruza con ese archivo, como hace hoy con
   (dos cuentas que se siguen mutuamente) ven los mazos y las partidas del otro; la colección, no.
   Lo borrado (`deleted_at`) y las cartas a 0 solo los ve su dueño.
 - De las partidas de un perfil público, quien no es amigo solo ve la vista `public_matches` (resultado,
-  Leyendas, puntos…), sin notas ni datos del rival. La tabla `matches` solo la leen su dueño, sus amigos
-  y el rival con cuenta.
+  Leyendas, puntos…), sin notas ni datos del rival.
+- Las tablas `decks` y `matches` solo las lee su dueño (SQL 17). Los mazos de otros se leen de la vista
+  `shared_decks` (sin `notes` ni `versions`) y las partidas de amigos y las que te apuntan de rival, de
+  `friend_matches` (sin `notes`): las notas de partidas y mazos y las versiones solo las ve su dueño.
 - En `follows` cada uno solo ve las filas en las que aparece: nadie puede sacar las amistades de otros.
 - Cada cuenta tiene un máximo de filas por tabla (`check_row_limit`, error `LIMITE_FILAS`), muy por
   encima del uso normal, para que nadie pueda llenar la base de datos.

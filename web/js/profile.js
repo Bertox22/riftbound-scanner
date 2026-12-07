@@ -361,7 +361,6 @@ function openDeck(deck) {
       el('button', { class: 'icon-btn', title: 'Cerrar', 'aria-label': 'Cerrar', onclick: () => dlg.close() }, '✕')),
     el('p', { class: 'muted small', text: `De @${owner}` }),
     !page.own && missingBox(deck),
-    deck.notes && el('details', { class: 'missing deck-notes-read' }, el('summary', { text: 'Notas del mazo' }), el('p', { class: 'small', text: deck.notes })),
     el('div', { class: 'actions' },
       !page.own && el('button', {
         class: 'btn primary small',

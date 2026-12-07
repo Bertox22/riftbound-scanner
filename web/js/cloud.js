@@ -115,6 +115,34 @@ export async function loadProfile() {
   return data;
 }
 
+// ---------- Lo de los demás (SQL 17) ----------
+// Desde 17_privacidad_notas.sql, de las tablas decks y matches solo se leen las filas propias: los mazos y
+// las partidas de otros salen de las vistas shared_decks y friend_matches, sin notas ni versiones.
+// Mientras el SQL no se haya ejecutado, de las tablas (y las notas se quitan aquí, por si acaso).
+const OTHERS_VIEW = { decks: 'shared_decks', matches: 'friend_matches' };
+let othersViews = true;
+const missingRelation = (e) => e?.code === 'PGRST205' || e?.code === '42P01';
+
+/** run(relación) con la vista de `table`; si la vista aún no existe, con la tabla. Los errores, tal cual. */
+async function readOthers(table, run) {
+  if (othersViews) {
+    try {
+      return await run(OTHERS_VIEW[table]);
+    } catch (err) {
+      if (!missingRelation(err)) throw err;
+      othersViews = false;
+      console.warn(`Falta la vista ${OTHERS_VIEW[table]} (SQL 17): se lee de ${table}.`);
+    }
+  }
+  return run(table);
+}
+
+/** Una fila de otro sin lo que solo ve su dueño. */
+const withoutPrivate = ({ notes, versions, ...row }) => row;
+
+/** El resultado de una consulta, o su error (con su código) lanzado. */
+const rowsOf = (query) => query.then(({ data, error }) => { if (error) throw error; return data; });
+
 /**
  * Lo que se ve del perfil de alguien: los datos del perfil, sus mazos visibles, sus partidas (para
  * las estadísticas) y su colección, si es pública. Funciona sin sesión con los perfiles públicos
@@ -129,19 +157,18 @@ export async function fetchProfilePage(username) {
   // La sesión guardada puede no estar aún en `session` si la página se abre directamente aquí.
   const { data: { session: current } } = await sb.auth.getSession();
   const own = profile.id === current?.user.id;
+  const readDecks = (rel) => selectAll(() => sb.from(rel).select('*').eq('user_id', profile.id).is('deleted_at', null).order('updated_at', { ascending: false }).order('id'));
+  // De un perfil público, la vista public_matches (sin notas ni datos del rival); si no, las tuyas de la
+  // tabla o las de un amigo de friend_matches. Las tres sin las borradas.
+  const readMatches = (rel) => selectAll(() => sb.from(rel).select('deck_id,my_legend_id,opponent_legend_id,result,games_won,games_lost,points')
+    .eq('user_id', profile.id).is('deleted_at', null).order('id'));
   const [deckRows, matchRows, colRows] = await Promise.all([
-    selectAll(() => sb.from('decks').select('*').eq('user_id', profile.id).is('deleted_at', null).order('updated_at', { ascending: false }).order('id')),
-    // De un perfil público, la vista public_matches (sin notas ni datos del rival); si no, la tabla (propias o de un amigo).
-    selectAll(() => {
-      const cols = 'deck_id,my_legend_id,opponent_legend_id,result,games_won,games_lost,points';
-      const q = profile.is_public
-        ? sb.from('public_matches').select(cols) // ya sin las borradas
-        : sb.from('matches').select(cols).is('deleted_at', null);
-      return q.eq('user_id', profile.id).order('id');
-    }),
+    own ? readDecks('decks') : readOthers('decks', readDecks),
+    profile.is_public ? selectAll(() => sb.from('public_matches').select('deck_id,my_legend_id,opponent_legend_id,result,games_won,games_lost,points').eq('user_id', profile.id).order('id'))
+      : own ? readMatches('matches') : readOthers('matches', readMatches),
     profile.is_public ? selectAll(() => sb.from('collection_items').select('card_id,normal,foil').eq('user_id', profile.id).order('card_id')) : [],
   ]);
-  const decks = deckRows.map(fromRow).filter((d) => !own || profile.is_public || d.shared);
+  const decks = deckRows.map((r) => fromRow(withoutPrivate(r))).filter((d) => !own || profile.is_public || d.shared);
   return {
     profile, own, decks,
     // Las partidas de un perfil privado no las ven los demás (ni sus estadísticas).
@@ -232,9 +259,13 @@ export async function unfollow(id) {
 export async function fetchUserDecks(userId) {
   if (!session || !userId) return [];
   const sb = await getClient();
-  const { data, error } = await sb.from('decks').select('id,name,legend_id,battlefields').eq('user_id', userId).is('deleted_at', null)
-    .order('updated_at', { ascending: false }).limit(50);
-  if (error) throw new Error(authMessage(error));
+  let data;
+  try {
+    data = await readOthers('decks', (rel) => rowsOf(sb.from(rel).select('id,name,legend_id,battlefields').eq('user_id', userId).is('deleted_at', null)
+      .order('updated_at', { ascending: false }).limit(50)));
+  } catch (err) {
+    throw new Error(authMessage(err));
+  }
   return data.map((r) => ({ id: r.id, name: r.name, legend: r.legend_id, battlefields: r.battlefields ?? [] }));
 }
 
@@ -250,11 +281,11 @@ export async function fetchVisibleDecks(limit = 300) {
   const people = cloud.people ?? await loadPeople().catch(() => []);
   const ids = people.map((p) => p.id);
   const [theirs, shared] = await Promise.all([
-    ids.length ? selectAll(() => sb.from('decks').select('*').in('user_id', ids).is('deleted_at', null).order('id')) : [],
-    sb.from('decks').select('*').eq('is_public', true).is('deleted_at', null).neq('user_id', me)
-      .order('updated_at', { ascending: false }).limit(limit).then(({ data, error }) => { if (error) throw error; return data; }),
+    ids.length ? readOthers('decks', (rel) => selectAll(() => sb.from(rel).select('*').in('user_id', ids).is('deleted_at', null).order('id'))) : [],
+    readOthers('decks', (rel) => rowsOf(sb.from(rel).select('*').eq('is_public', true).is('deleted_at', null).neq('user_id', me)
+      .order('updated_at', { ascending: false }).limit(limit))),
   ]);
-  const rows = new Map([...theirs, ...shared].map((r) => [r.id, r]));
+  const rows = new Map([...theirs, ...shared].map((r) => [r.id, withoutPrivate(r)]));
   const owners = [...new Set([...rows.values()].map((r) => r.user_id))];
   const names = new Map(people.map((p) => [p.id, p.username]));
   const unknown = owners.filter((id) => !names.has(id));
@@ -284,11 +315,16 @@ export async function fetchIncoming() {
   if (!session) return [];
   const sb = await getClient();
   const me = session.user.id;
-  const [{ data: rows, error }, { data: mine, error: err2 }] = await Promise.all([
-    sb.from('matches').select('*').eq('opponent_id', me).neq('user_id', me).is('mirror_of', null).is('deleted_at', null).order('played_at', { ascending: false }).limit(50),
-    sb.from('matches').select('mirror_of,deleted_at').eq('user_id', me).not('mirror_of', 'is', null),
-  ]);
-  if (error || err2) throw new Error(authMessage(error ?? err2));
+  let rows, mine;
+  try {
+    [rows, mine] = await Promise.all([
+      readOthers('matches', (rel) => rowsOf(sb.from(rel).select('*').eq('opponent_id', me).neq('user_id', me).is('mirror_of', null).is('deleted_at', null)
+        .order('played_at', { ascending: false }).limit(50))),
+      rowsOf(sb.from('matches').select('mirror_of,deleted_at').eq('user_id', me).not('mirror_of', 'is', null)),
+    ]);
+  } catch (err) {
+    throw new Error(authMessage(err));
+  }
   // Ya guardada, o descartada (o borrada) después de la última vez que el otro la envió.
   const copies = new Map(mine.map((r) => [r.mirror_of, r.deleted_at]));
   const pending = rows.filter((r) => {
@@ -300,7 +336,7 @@ export async function fetchIncoming() {
   const { data: authors, error: err3 } = await sb.from('profiles').select('id,username,display_name').in('id', [...new Set(pending.map((r) => r.user_id))]);
   if (err3) throw new Error(authMessage(err3));
   const byId = new Map(authors.map((a) => [a.id, a]));
-  return pending.map((r) => ({ match: fromMatchRow(r), author: byId.get(r.user_id) ?? { id: r.user_id, username: '?' } }));
+  return pending.map((r) => ({ match: fromMatchRow(withoutPrivate(r)), author: byId.get(r.user_id) ?? { id: r.user_id, username: '?' } }));
 }
 
 /** "No es mía": guarda la copia ya borrada para que deje de salir. */
@@ -316,14 +352,14 @@ export async function dismissIncoming(original) {
 
 /**
  * Las partidas de un amigo que tienen que ver contigo (sin las borradas): las que apuntó contra ti y
- * sus copias de las tuyas. En el formato de la app, desde su lado. Las de un amigo se pueden leer (SQL 08).
+ * sus copias de las tuyas. En el formato de la app, desde su lado, sin sus notas (SQL 17).
  */
 export async function fetchMatchesWith(friendId) {
   const sb = await getClient();
   const me = session.user.id;
-  const rows = await selectAll(() => sb.from('matches').select('*').eq('user_id', friendId).eq('opponent_id', me)
-    .is('deleted_at', null).order('played_at', { ascending: false }).order('id'));
-  return rows.map(fromMatchRow);
+  const rows = await readOthers('matches', (rel) => selectAll(() => sb.from(rel).select('*').eq('user_id', friendId).eq('opponent_id', me)
+    .is('deleted_at', null).order('played_at', { ascending: false }).order('id')));
+  return rows.map((r) => fromMatchRow(withoutPrivate(r)));
 }
 
 /**
