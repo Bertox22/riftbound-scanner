@@ -5,7 +5,7 @@ import { store } from './store.js';
 import { banInfo } from './bans.js';
 import { unitPrice, eur, VALUABLE_EUR } from './prices.js';
 import { openCard, variantsOf, pricierTwin } from './cardsheet.js';
-import { $, el, toast, cardImg, cardCode, qtyRow, foilBadge } from './ui.js';
+import { $, el, toast, cardImg, cardCode, qtyRow, foilBadge, confirmSheet } from './ui.js';
 
 let byId, recognizer, scanner;
 let modelReady; // promesa: el modelo del escáner cargado
@@ -18,8 +18,9 @@ export const modelLoaded = () => modelReady;
 
 const status = (msg) => ($('#cam-status').textContent = msg);
 // Cartas añadidas en esta sesión, la última primero: { card, n: copias normales, f: copias foil }.
-// Volver a escanear una carta suma en su fila en vez de repetirla.
-const session = [];
+// Volver a escanear una carta suma en su fila en vez de repetirla. Se guarda en store.scan, así que
+// cerrar la app a mitad de una caja no la pierde.
+export const session = [];
 let lastAdd = null; // { entry, foil } de la última copia añadida, para poder corregirla
 // La lista enseña las 60 últimas (pintar cientos a cada carta escaneada va lento); el resto, a petición.
 const RECENT_SHOWN = 60;
@@ -174,9 +175,47 @@ function openScanned(entry) {
   if (!dlg.open) dlg.showModal();
 }
 
+/** Copias, valor (precio de hoy de cada copia) y foil de una lista de filas de la sesión. */
+export function sessionTotals(rows = session) {
+  let copies = 0, foil = 0, value = 0;
+  for (const e of rows) {
+    copies += e.n + e.f;
+    foil += e.f;
+    value += e.n * (unitPrice(e.card.id, false) ?? 0) + e.f * (unitPrice(e.card.id, true) ?? 0);
+  }
+  return { copies, foil, value: Math.round(value * 100) / 100 };
+}
+
+/** Guarda la lista (y la caja que se está abriendo) en el dispositivo. */
+function saveSession() {
+  store.saveScan({
+    ...store.scan,
+    rows: session.map((e) => [e.card.id, e.n, e.f]),
+    last: lastAdd ? { id: lastAdd.entry.card.id, foil: lastAdd.foil } : null,
+  });
+}
+
+/** Cada vez que cambia la lista: se repinta, se guarda y se avisa a quien la mire (la caja que se abre). */
+let onSessionChange = () => {};
+export const watchSession = (fn) => { onSessionChange = fn; };
+
+/** Vacía la lista (las cartas siguen en la colección). */
+export function clearSession() {
+  session.length = 0;
+  lastAdd = null;
+  showAll = false;
+  renderRecent();
+}
+
 export function renderRecent() {
-  const copies = session.reduce((a, e) => a + e.n + e.f, 0);
+  saveSession();
+  onSessionChange();
+  const { copies, foil, value } = sessionTotals();
   $('#session-count').textContent = copies ? `(${copies})` : '';
+  const totals = $('#session-totals');
+  totals.hidden = !copies;
+  totals.textContent = [`${copies} carta${copies === 1 ? '' : 's'}`, value > 0 && `≈ ${eur(value)}`, foil > 0 && `${foil} foil`].filter(Boolean).join(' · ');
+  $('#btn-clear-session').hidden = !session.length || !!store.scan?.opening;
   const list = $('#recent');
   if (!session.length) {
     list.replaceChildren(el('li', { class: 'empty' }, 'Las cartas que escanees aparecerán aquí.'));
@@ -271,13 +310,29 @@ export function initScan(ctx) {
   if (settings.thresholds) Object.assign(scanner.thresholds, settings.thresholds);
   $('#opt-auto').checked = scanner.auto = settings.auto ?? true;
   $('#opt-auto').addEventListener('change', (e) => { scanner.auto = settings.auto = e.target.checked; store.saveSettings(); });
+  // Foil se recuerda (para abrir un lote de foil seguido) y, mientras está puesto, se ve sobre la cámara.
+  const showFoil = () => {
+    const on = $('#opt-foil').checked;
+    $('#foil-seal').hidden = !on;
+    $('#cam').classList.toggle('foil-on', on);
+  };
+  $('#opt-foil').checked = !!settings.scanFoil;
+  showFoil();
+  $('#opt-foil').addEventListener('change', (e) => { settings.scanFoil = e.target.checked; store.saveSettings(); showFoil(); });
 
+  // La lista de la última vez (sin las cartas que ya no existen en los datos).
+  for (const [id, n, f] of store.scan?.rows ?? []) {
+    const card = byId.get(id);
+    if (card && (n || f)) session.push({ card, n, f });
+  }
+  const last = store.scan?.last && session.find((e) => e.card.id === store.scan.last.id);
+  if (last) lastAdd = { entry: last, foil: store.scan.last.foil };
   renderRecent();
 
-  $('#btn-clear-session').addEventListener('click', () => {
-    session.length = 0; // solo vacía la lista; las cartas siguen en la colección
-    showAll = false;
-    renderRecent();
+  $('#btn-clear-session').addEventListener('click', async () => {
+    const { copies } = sessionTotals();
+    if (!await confirmSheet('Vaciar la lista', `Se quita${copies === 1 ? '' : 'n'} de esta lista ${copies === 1 ? 'la carta escaneada' : `las ${copies} cartas escaneadas`}. Siguen en tu colección.`, 'Vaciar')) return;
+    clearSession();
   });
 
   modelReady = recognizer.load((p) => status(`Descargando modelo… ${Math.round(p * 100)}%`))

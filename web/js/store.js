@@ -4,7 +4,7 @@
 // deshacerlo: [{ at, id, n, foil, from ('colección' | 'ficha' | 'escáner' | 'intercambio' | 'venta' | 'otro dispositivo'), undone }].
 // Solo en este navegador (lo que llega de otros dispositivos se apunta al sincronizar).
 
-const KEYS = { collection: 'rb.collection.v1', decks: 'rb.decks.v1', matches: 'rb.matches.v1', settings: 'rb.settings.v1', history: 'rb.history.v1', table: 'rb.table.v1', ledger: 'rb.ledger.v1' };
+const KEYS = { collection: 'rb.collection.v1', decks: 'rb.decks.v1', matches: 'rb.matches.v1', settings: 'rb.settings.v1', history: 'rb.history.v1', table: 'rb.table.v1', ledger: 'rb.ledger.v1', scan: 'rb.scan.v1' };
 const HISTORY_MAX = 200;
 const HISTORY_JOIN = 2 * 60 * 1000; // quitar varias copias seguidas de la misma carta cuenta como una línea
 
@@ -45,6 +45,9 @@ export const store = {
   settings: read(KEYS.settings, {}),
   history: read(KEYS.history, []),
   table: read(KEYS.table, null), // la partida que se está jugando en la mesa (table.js), o null
+  // Lo escaneado en esta sesión (scan.js), solo en este dispositivo: { rows: [[id, normales, foil]] (la
+  // última primero), last: { id, foil } | null, opening: la caja que se está abriendo | null }.
+  scan: read(KEYS.scan, null),
 
   onChange(fn) {
     listeners.add(fn);
@@ -118,6 +121,12 @@ export const store = {
   saveLedger() {
     write(KEYS.ledger, this.ledger);
     this.emit('ledger');
+  },
+
+  /** Guarda la lista de escaneadas (no se sincroniza: es de este dispositivo). */
+  saveScan(scan = this.scan) {
+    this.scan = scan;
+    write(KEYS.scan, scan);
   },
 
   /** Guarda (o, con null, borra) la partida de la mesa. No se sincroniza: es de este dispositivo. */

@@ -50,7 +50,7 @@ function giveBack(card, foil, qty, from) {
   if (qty > undone) store.add(card, qty - undone, foil);
 }
 
-function saveEntry(m) {
+export function saveEntry(m) {
   store.ledger.unshift(m);
   store.ledger.sort((a, b) => b.at - a.at);
   store.saveLedger();
@@ -150,7 +150,25 @@ function entryRow(m) {
         el('span', { class: 'muted small', text: `${m.kind === 'sell' ? 'Venta' : 'Compra'} · ${sub}` })),
       el('span', { class: `ledger-amount ${m.kind}`, text: money(amountOf(m)) }),
       el('button', { class: 'icon-btn small', title: 'Borrar', 'aria-label': `Borrar ${title}`, onclick: () => removeEntry(m) }, '✕')),
+    m.opened && openedBox(m),
     missing > 0 && missingWarn(m, missing, m.qty, `${card?.name ?? 'Carta'}:`));
+}
+
+/** Una caja o unos sobres ya abiertos (opening.js): lo que salió frente a lo que costó y lo mejor. */
+function openedBox(m) {
+  const o = m.opened;
+  const diff = round2(o.value - m.qty * m.price);
+  return el('details', { class: 'ledger-opened' },
+    el('summary', {},
+      el('span', { class: 'grow', text: `Abierta: ${eur(o.value)} en ${o.cards} carta${o.cards === 1 ? '' : 's'}${o.foil ? ` · ${o.foil} foil` : ''}` }),
+      el('span', { class: `small ${diff >= 0 ? 'ok' : 'muted'}`, text: money(diff) })),
+    el('ul', { class: 'opened-top' }, ...(o.top ?? []).map((it) => {
+      const card = ctx.byId.get(it.card);
+      return card && el('li', {},
+        el('button', { class: 'link grow', type: 'button', onclick: () => ctx.openCard(card) },
+          `${it.qty > 1 ? `${it.qty}× ` : ''}${card.name}${it.foil ? ' (foil)' : ''}`),
+        el('span', { class: 'muted small', text: eur(it.value) }));
+    }).filter(Boolean)));
 }
 
 function drawBalance() {
@@ -182,21 +200,21 @@ function drawBalance() {
 
 // ---------- Añadir ----------
 
-function parsePrice(text) {
+export function parsePrice(text) {
   const n = Number(text.trim().replace(/\s|€/g, '').replace(',', '.'));
   return text.trim() && Number.isFinite(n) && n >= 0 && n <= MAX_PRICE ? round2(n) : null;
 }
 
 /** Hoy → ahora mismo (para que quede el primero); otro día → ese día a mediodía. */
-function dateToAt(value) {
+export function dateToAt(value) {
   const [y, m, d] = value.split('-').map(Number);
   const at = new Date(y, m - 1, d, 12).getTime();
   return new Date(y, m - 1, d).toDateString() === new Date().toDateString() ? Date.now() : at;
 }
 
-const dateValue = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const dateValue = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-function segmented(options, get, set) {
+export function segmented(options, get, set) {
   const box = el('div', { class: 'segmented', role: 'radiogroup' });
   const draw = () => box.replaceChildren(...options().map(([value, label]) => el('button', {
     type: 'button', role: 'radio', 'aria-checked': String(get() === value),
@@ -206,7 +224,7 @@ function segmented(options, get, set) {
   return box;
 }
 
-const field = (label, ...children) => el('label', { class: 'match-field' }, el('span', { text: label }), ...children);
+export const field = (label, ...children) => el('label', { class: 'match-field' }, el('span', { text: label }), ...children);
 
 function openForm(kind) {
   const dlg = $('#picker-dialog');

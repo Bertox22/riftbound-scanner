@@ -15,6 +15,7 @@ import { initTable } from './table.js';
 import { initTournament } from './tournament.js';
 import { initTrades, showTrades } from './trades.js';
 import { initLedger } from './ledger.js';
+import { initOpening } from './opening.js';
 import { initBack } from './back.js';
 import { loadPrices } from './prices.js';
 import { initCardSheet, openCard } from './cardsheet.js';
@@ -73,6 +74,7 @@ document.querySelectorAll('.tabbar button, .col-tabs button').forEach((b) => b.a
 const recognizer = new Recognizer(cards);
 initCardSheet({ cards, byId, recognizer });
 initScan({ byId, recognizer });
+initOpening();
 initCollection({ cards, sets, openCard });
 initCollectionStats({ cards, byId, sets, openCard, showView });
 

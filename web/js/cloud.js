@@ -695,7 +695,11 @@ const ledgerKey = (m) => canon({
   at: m.at, kind: m.kind, label: m.label ?? null, card: m.card ?? null, foil: !!m.foil, qty: m.qty, price: m.price,
   ownedBefore: m.ownedBefore ?? null, inCollection: !!m.inCollection,
   ...(m.kind === 'trade' ? { details: tradeDetails(m) } : {}), // sin la clave en lo demás: no cambia su foto
+  ...(m.kind === 'buy' && m.opened ? { details: openedDetails(m) } : {}),
 });
+// Caja o sobres abiertos (opening.js): en ledger.details, con la forma que pide su restricción (give y
+// get, como mucho 30 cada uno): get son las cartas que más valen y opened el resumen.
+const openedDetails = (m) => ({ give: [], get: (m.opened.top ?? []).slice(0, 30), opened: { at: m.opened.at, cards: m.opened.cards, foil: m.opened.foil, value: m.opened.value } });
 // Intercambio: lo que va en ledger.details (16_intercambios_balance.sql). null en compras y ventas.
 const tradeDetails = (m) => (m.kind === 'trade' ? { cash: m.cash ?? 0, mode: m.valueMode ?? 'day', give: m.give ?? [], get: m.get ?? [] } : null);
 // Sin 16_intercambios_balance.sql la base de datos no admite intercambios: se quedan en el dispositivo.
@@ -760,6 +764,7 @@ function toLedgerRow(uid, m) {
     label: m.label ?? null, card_id: m.card ?? null, foil: !!m.foil, quantity: m.qty, unit_price: m.price,
     owned_before: m.ownedBefore ?? null, in_collection: !!m.inCollection, deleted_at: null,
     ...(m.kind === 'trade' ? { details: tradeDetails(m) } : {}),
+    ...(m.kind === 'buy' && m.opened && !ledgerTradesMissing ? { details: openedDetails(m) } : {}),
   };
 }
 function fromLedgerRow(r) {
@@ -770,6 +775,7 @@ function fromLedgerRow(r) {
     ...(r.kind === 'trade' && r.details ? {
       cash: Number(r.details.cash) || 0, valueMode: r.details.mode ?? 'day', give: r.details.give ?? [], get: r.details.get ?? [],
     } : {}),
+    ...(r.kind === 'buy' && r.details?.opened ? { opened: { ...r.details.opened, top: r.details.get ?? [] } } : {}),
   };
 }
 

@@ -7,6 +7,17 @@ funciona sin conexión.
 
 **App:** https://bertox22.github.io/riftbound-scanner/
 
+**Novedades de la versión 93 (escanear y abrir sobres):**
+- **La lista de escaneadas se guarda:** si cierras la app o se recarga, al volver sigue ahí. Encima
+  dice cuántas cartas llevas, cuánto valen y cuántas son foil. «Vaciar» pregunta antes (las cartas
+  siguen en tu colección).
+- **Sello «✦ Foil» sobre la cámara** mientras el foil está activado, para no apuntar normales como
+  foil sin querer. La app recuerda cómo lo dejaste.
+- **Abrir caja o sobres:** en Escanear, «Abrir caja o sobres» elige una compra de producto del Balance
+  (o apunta una nueva) y empieza una lista limpia. Mientras escaneas, una franja dice cuánto llevas
+  sacado frente a lo que costó; al terminar ves el resumen (valor, cartas, foil y las mejores) y queda
+  guardado en esa compra del Balance («Abierta: 180 € en 36 cartas»), con las cartas que más valen.
+
 **Novedades de la versión 92 (torneos y Mesa):**
 - **Modo torneo:** en «Iniciar partida», «¿Es un torneo?» guarda el evento, tu mazo, el formato (al
   mejor de 3 por defecto) y el temporizador (50 min) para todas las rondas. Arriba de Partidas sale un
@@ -501,7 +512,7 @@ web/                 la app (estática, se puede publicar tal cual)
                      legends.js (Leyendas por dominio),
                      bans.js (cartas baneadas), matches.js (partidas),
                      cloud.js, merge.js y account-ui.js (cuenta y sincronización), profile.js (página de
-                     perfil), friends.js (seguir y amigos), trades.js y tradepick.js (intercambios), table.js (mesa), tournament.js (modo torneo), ledger.js (balance), store.js (localStorage),
+                     perfil), friends.js (seguir y amigos), trades.js y tradepick.js (intercambios), table.js (mesa), tournament.js (modo torneo), opening.js (abrir caja o sobres), ledger.js (balance), store.js (localStorage),
                      import-ui.js, importer.js, export.js, backup.js (importar copia), back.js (botón atrás), prices.js,
                      pricehistory.js (historial de precios y gráficas), testhand.js (mano de prueba),
                      deckimage.js (mazo como imagen), recognizer.js, scanner.js
