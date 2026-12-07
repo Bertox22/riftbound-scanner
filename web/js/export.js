@@ -21,7 +21,8 @@ const CARD_COLUMNS = [
   ['Energía', 9], ['Poder', 8], ['Color de poder', 32], ['Copias', 8], ['Texto', 95], ['Errata', 9],
 ];
 // Precio € = una copia normal (o foil si solo existe en foil), Cardmarket; Valor € = tus copias.
-const COLLECTION_COLUMNS = [...CARD_COLUMNS, ['Precio €', 10], ['Valor €', 10]];
+// «Copias» es el total; «Normales» y «Foil», al final, hacen que al volver a importar no se pierdan las foil.
+const COLLECTION_COLUMNS = [...CARD_COLUMNS, ['Precio €', 10], ['Valor €', 10], ['Normales', 10], ['Foil', 8]];
 const DECK_COLUMNS = [['Sección', 16], ...CARD_COLUMNS.slice(0, 10), ['Tengo', 8], ...CARD_COLUMNS.slice(10), ['Precio €', 10]];
 const round2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
 const SECTIONS = [['legend', 'Leyenda'], ['champion', 'Campeón'], ['main', 'Principal'], ['runes', 'Runas'], ['battlefields', 'Campo de batalla'], ['sideboard', 'Sideboard']];
@@ -113,7 +114,7 @@ export function collectionRows(cards, collection) {
     .sort((a, b) => setRank(a.set) - setRank(b.set) || a.set.localeCompare(b.set) || special(a) - special(b) || a.number - b.number || a.id.localeCompare(b.id))
     .map((c) => {
       const e = collection[c.id];
-      return [...cardColumns(c, e.n + e.f), round2(unitPrice(c.id)), round2(entryValue(c.id, e)) || null];
+      return [...cardColumns(c, e.n + e.f), round2(unitPrice(c.id)), round2(entryValue(c.id, e)) || null, e.n, e.f];
     });
 }
 

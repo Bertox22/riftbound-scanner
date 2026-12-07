@@ -23,7 +23,18 @@ export function joinById(local, remote, how) {
   return [...local, ...structuredClone(remote.filter((x) => !ids.has(x.id)))];
 }
 
-export const countCards = (col) => Object.values(col).reduce((a, e) => a + e.n + e.f, 0);
+/**
+ * Lo que se sube de una carta cambiada aquí: lo que hay ahora en la nube más lo que ha cambiado
+ * aquí desde la foto (base). Así, si otro dispositivo también la cambió, se suman los dos cambios
+ * en vez de pisar uno al otro. Nunca baja de 0.
+ */
+export function rebaseCount(cloud, local, base) {
+  const v = (e, k) => e?.[k] ?? 0;
+  const one = (k) => Math.max(0, v(cloud, k) + v(local, k) - v(base, k));
+  return { n: one('n'), f: one('f') };
+}
+
+export const countCards =(col) => Object.values(col).reduce((a, e) => a + e.n + e.f, 0);
 
 export function sameCollection(a, b) {
   for (const id of new Set([...Object.keys(a), ...Object.keys(b)])) {

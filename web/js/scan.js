@@ -21,6 +21,9 @@ const status = (msg) => ($('#cam-status').textContent = msg);
 // Volver a escanear una carta suma en su fila en vez de repetirla.
 const session = [];
 let lastAdd = null; // { entry, foil } de la última copia añadida, para poder corregirla
+// La lista enseña las 60 últimas (pintar cientos a cada carta escaneada va lento); el resto, a petición.
+const RECENT_SHOWN = 60;
+let showAll = false;
 
 let audio;
 function feedback() {
@@ -179,7 +182,11 @@ export function renderRecent() {
     list.replaceChildren(el('li', { class: 'empty' }, 'Las cartas que escanees aparecerán aquí.'));
     return;
   }
-  list.replaceChildren(...session.slice(0, 60).map((entry) => {
+  const hidden = showAll ? 0 : Math.max(0, session.length - RECENT_SHOWN);
+  const more = hidden > 0 && el('li', { class: 'recent-more' },
+    el('button', { class: 'btn ghost small', type: 'button', onclick: () => { showAll = true; renderRecent(); } },
+      `Ver ${hidden === 1 ? 'la otra carta' : `las otras ${hidden} cartas`}`));
+  list.replaceChildren(...(showAll ? session : session.slice(0, RECENT_SHOWN)).map((entry) => {
     const { card } = entry;
     const foilOnly = entry.f > 0 && !entry.n;
     const price = unitPrice(card.id, foilOnly);
@@ -200,7 +207,7 @@ export function renderRecent() {
         el('button', { class: 'icon-btn small', title: 'Añadir una copia', onclick: () => { addCopy(card, lastFoil); renderRecent(); } }, '+'),
       ),
     );
-  }));
+  }), ...(more ? [more] : []));
 }
 
 async function startCamera() {
@@ -269,6 +276,7 @@ export function initScan(ctx) {
 
   $('#btn-clear-session').addEventListener('click', () => {
     session.length = 0; // solo vacía la lista; las cartas siguen en la colección
+    showAll = false;
     renderRecent();
   });
 
@@ -300,6 +308,13 @@ export function initScan(ctx) {
       const results = await recognizeImage(url);
       status(`¿Es ${results[0].card.name}? Toca la correcta ↓`);
       renderCandidates(results.slice(0, 4), 'unsure');
+    } catch (err) {
+      // Sin esto se quedaba en «Analizando foto…» (p. ej. una HEIC en un navegador que no la abre).
+      console.error(err);
+      const heic = /hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name);
+      status(heic
+        ? 'Este navegador no abre fotos HEIC: prueba con una captura de pantalla o una foto en JPG.'
+        : 'No se pudo analizar la foto. Prueba con otra (JPG o PNG).');
     } finally {
       URL.revokeObjectURL(url);
       e.target.value = '';

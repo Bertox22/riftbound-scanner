@@ -77,19 +77,18 @@ test('emparejar: por código, por nombre, con faltas y cuando código y nombre n
   assert.equal(rows[2].card.name, 'Called Shot');
 });
 
-test('la colección exportada en CSV se vuelve a importar con las mismas copias', async () => {
+test('la colección exportada en CSV se vuelve a importar con las mismas copias, foil incluidas', async () => {
   const collection = {
     [named('Called Shot').id]: { n: 2, f: 0 },
-    [named('Jinx - Demolitionist').id]: { n: 1, f: 1 }, // el CSV junta normales y foil en «Copias»
+    [named('Jinx - Demolitionist').id]: { n: 1, f: 1 },
     [named('Back-Alley Bar').id]: { n: 3, f: 0 },
-    [named('Jinx - Loose Cannon').id]: { n: 1, f: 0 },
+    [named('Jinx - Loose Cannon').id]: { n: 0, f: 2 }, // solo foil
   };
   const file = new File([collectionCsv(cards, collection)], 'coleccion_riftbound.csv', { type: 'text/csv' });
   const rows = match((await readFile(file))[0]);
   assert.deepEqual(rows.filter((r) => r.status !== 'exact').map((r) => r.label), []);
-  const back = Object.fromEntries(rows.map((r) => [r.card.id, r.qty + r.foilQty]));
-  const total = Object.fromEntries(Object.entries(collection).map(([id, e]) => [id, e.n + e.f]));
-  assert.deepEqual(back, total);
+  const back = Object.fromEntries(rows.map((r) => [r.card.id, { n: r.qty, f: r.foilQty }]));
+  assert.deepEqual(back, collection);
 });
 
 test('CSV: comillas, comas y saltos de línea dentro de una celda', async () => {

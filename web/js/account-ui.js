@@ -214,7 +214,15 @@ function signedInView() {
     el('p', { class: 'muted small', text: 'Tu colección y tus mazos se sincronizan solos en todos los dispositivos donde entres. Si sales, se quedan también en este.' }),
     el('div', { class: 'actions' },
       el('button', { class: 'btn ghost small', disabled: cloud.state === 'syncing', onclick: () => syncNow() }, 'Sincronizar ahora'),
-      el('button', { class: 'btn danger small', onclick: async () => { await signOut(); toast('Sesión cerrada'); } }, 'Salir')),
+      el('button', { class: 'btn danger small', onclick: async () => {
+        // Lo que aún no ha subido se queda solo en este dispositivo: mejor saberlo antes de salir.
+        const unsynced = cloud.state !== 'idle';
+        if (!confirm(unsynced
+          ? 'Hay cambios de este dispositivo que aún no se han subido a tu cuenta. Si sales ahora, se quedan solo aquí hasta que vuelvas a entrar. ¿Salir igualmente?'
+          : '¿Salir de la cuenta? Tus datos se quedan también en este dispositivo.')) return;
+        await signOut();
+        toast('Sesión cerrada');
+      } }, 'Salir')),
   ];
 }
 
@@ -277,10 +285,12 @@ function choiceGroup({ kind, local, remote, results }) {
 }
 
 function choiceView() {
-  const { questions, auto } = choice;
+  const { questions, auto, foreign } = choice;
   const autoNames = auto.map((kind) => KINDS[kind].title.toLowerCase());
   return [
-    el('p', { text: 'Este dispositivo y tu cuenta tienen datos distintos. Elige qué hacer con cada cosa.' }),
+    el('p', { text: foreign
+      ? 'Los datos de este dispositivo son de otra cuenta que entró aquí antes. Elige qué hacer con cada cosa: si no son tuyos, quédate con los de tu cuenta.'
+      : 'Este dispositivo y tu cuenta tienen datos distintos. Elige qué hacer con cada cosa.' }),
     ...questions.map(choiceGroup),
     autoNames.length > 0 && el('p', { class: 'muted small', text: `No hay que elegir nada para ${autoNames.join(' ni ')}: ya coinciden o solo están en un lado.` }),
     el('p', { class: 'muted small merge-orphans', hidden: !orphanRisk(), text: 'Las partidas de un mazo que no se conserve se guardan igual, pero aparecerán como «Mazo borrado».' }),
@@ -379,9 +389,10 @@ export function initAccount() {
       render();
       if (!dlg().open) dlg().showModal();
     },
-    ask: ({ questions, auto }) => new Promise((resolve) => {
-      const picks = Object.fromEntries(questions.map(({ kind }) => [kind, KINDS[kind].first]));
-      choice = { questions, auto, picks, resolve };
+    ask: ({ questions, auto, foreign }) => new Promise((resolve) => {
+      // Con datos de otra cuenta, lo seguro es quedarse con los de esta.
+      const picks = Object.fromEntries(questions.map(({ kind }) => [kind, foreign ? 'cloud' : KINDS[kind].first]));
+      choice = { questions, auto, foreign, picks, resolve };
       render();
       if (!dlg().open) dlg().showModal();
     }),

@@ -525,7 +525,7 @@ function renderEditor() {
     el('div', { class: 'section-head' },
       el('button', { class: 'btn ghost small', onclick: closeEditor }, '← Mazos'),
       el('div', { class: 'actions' },
-        el('button', { class: 'btn ghost small', onclick: () => { navigator.clipboard?.writeText(exportText(current)).then(() => toast('Lista copiada')); } }, 'Copiar lista'),
+        el('button', { class: 'btn ghost small', onclick: () => copyDeckList(current) }, 'Copiar lista'),
         // Los tres formatos de descarga van juntos en una sola pastilla; borrar, aparte.
         el('div', { class: 'btn-group', role: 'group', 'aria-label': 'Descargar el mazo' },
           el('button', { class: 'btn ghost small', title: 'Lista en texto (.txt)', onclick: () => download(`${current.name}.txt`, exportText(current)) }, 'Texto'),

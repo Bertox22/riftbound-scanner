@@ -11,7 +11,7 @@
 // sincronizaran no las tienen, y la primera vez se bajan todas y se juntan con las de aquí.
 
 import { store, uuidFromBytes } from './store.js';
-import { joinCollection, joinById, countCards, sameCollection, sameById, autoPlan } from './merge.js';
+import { joinCollection, joinById, countCards, sameCollection, sameById, autoPlan, rebaseCount } from './merge.js';
 
 const SUPABASE_URL = 'https://eyevxcflrgouelrfkosk.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_juyEUUFU4PVzQaIhgJVJLA_SkqddAD0'; // clave pública: puede ir en la web
@@ -63,7 +63,7 @@ function getClient() {
 
 async function makeClient() {
   const { createClient } = await import(SUPABASE_JS);
-  client = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+  client = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true }, global: { fetch: fetchWithTimeout } });
   client.auth.onAuthStateChange((event, s) => {
     if (event === 'PASSWORD_RECOVERY') setTimeout(() => onRecovery?.());
     // Sin await aquí dentro (lo pide supabase-js): la sincronización va en la siguiente vuelta.
@@ -71,6 +71,16 @@ async function makeClient() {
     else session = s;
   });
   return client;
+}
+
+// Con mala cobertura una petición puede quedarse colgada en vez de fallar: se corta a los 30 s para
+// que la sincronización no se quede en «Sincronizando…» para siempre (y se reintenta).
+const FETCH_TIMEOUT = 30000;
+function fetchWithTimeout(url, opts = {}) {
+  if (typeof AbortSignal?.timeout !== 'function') return fetch(url, opts);
+  const timeout = AbortSignal.timeout(FETCH_TIMEOUT);
+  const signal = !opts.signal ? timeout : typeof AbortSignal.any === 'function' ? AbortSignal.any([opts.signal, timeout]) : opts.signal;
+  return fetch(url, { ...opts, signal });
 }
 
 function setSession(s) {
@@ -461,6 +471,8 @@ export async function initCloud({ ask, recovery }) {
   store.onChange((what) => what !== 'history' && schedulePush()); // el historial no se sube
   document.addEventListener('visibilitychange', () => document.hidden || syncNow());
   window.addEventListener('online', () => syncNow());
+  // Con la app abierta y a la vista (el portátil en la mesa), lo de otros dispositivos llega solo.
+  setInterval(() => { if (!document.hidden && session && cloud.state === 'idle') syncNow(); }, PERIODIC_SYNC);
   let saved = false;
   try { saved = !!localStorage.getItem(AUTH_KEY); } catch { /* sin almacenamiento */ }
   if (!saved && !fromAuthLink()) return;
@@ -492,6 +504,7 @@ function authMessage(error) {
   if (/signups? (are|is) disabled|signup.*not allowed/i.test(m)) return 'Ahora mismo no se pueden crear cuentas nuevas (está desactivado en Supabase).';
   if (/password.*(6|characters|short)/i.test(m)) return 'La contraseña debe tener al menos 6 caracteres.';
   if (/invalid.*email|email.*invalid/i.test(m)) return 'Ese correo no es válido.';
+  if (/timed? ?out|TimeoutError|aborted/i.test(m) || error?.name === 'TimeoutError') return 'La nube tarda demasiado en responder (¿poca cobertura?). Se volverá a intentar sola.';
   if (/failed to fetch|network/i.test(m)) return 'No hay conexión con la nube. Inténtalo de nuevo.';
   return m;
 }
@@ -544,6 +557,8 @@ export async function updatePassword(password) {
 /** Cierra la sesión. Los datos se quedan en este dispositivo. */
 export async function signOut() {
   clearTimeout(pushTimer);
+  clearTimeout(retryTimer);
+  retries = 0;
   const sb = await getClient();
   await sb.auth.signOut();
 }
@@ -553,6 +568,16 @@ export async function signOut() {
 let pushTimer = null;
 let running = false;
 let again = false;
+// Tras un error se reintenta solo, cada vez más espaciado (y se vuelve a empezar al salir bien).
+const RETRY_DELAYS = [10, 30, 60, 120, 300].map((s) => s * 1000);
+const PERIODIC_SYNC = 3 * 60 * 1000;
+let retryTimer = null;
+let retries = 0;
+function scheduleRetry() {
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(syncNow, RETRY_DELAYS[Math.min(retries, RETRY_DELAYS.length - 1)]);
+  retries += 1;
+}
 
 function schedulePush() {
   if (!session) return;
@@ -568,6 +593,7 @@ export async function syncNow() {
   if (running) { again = true; return; }
   running = true;
   clearTimeout(pushTimer);
+  clearTimeout(retryTimer);
   setState('syncing');
   try {
     let done = true;
@@ -586,6 +612,7 @@ export async function syncNow() {
         again = true;
       }
     } while (again && done);
+    retries = 0;
     if (done) {
       cloud.lastSync = new Date();
       setState('idle');
@@ -605,6 +632,8 @@ export async function syncNow() {
       return;
     }
     setState(navigator.onLine === false ? 'offline' : 'error', authMessage(err));
+    // Los límites no se arreglan reintentando: esperan a que se borre algo (y eso ya sincroniza).
+    if (!/LIMITE_(MAZOS|FILAS)/.test(err?.message ?? '')) scheduleRetry();
   } finally {
     running = false;
   }
@@ -762,7 +791,9 @@ async function runSync() {
   const uid = session.user.id;
   let snap = readSnap();
   if (!snap || snap.uid !== uid) {
-    snap = await firstSync(uid);
+    // Con la foto de otra cuenta, lo de este dispositivo es de esa cuenta (entró aquí antes): nunca se
+    // sube sin preguntar.
+    snap = await firstSync(uid, !!snap?.uid);
     if (!snap) return false;
   }
   const deckError = await push(uid, snap);
@@ -776,7 +807,7 @@ async function runSync() {
  * si solo un lado tiene datos de ese tipo se usan esos, si coinciden no se toca nada, y si no se
  * pregunta qué hacer (solo por los tipos en los que hay que elegir).
  */
-async function firstSync(uid) {
+async function firstSync(uid, foreign = false) {
   const sb = await getClient();
   const colRows = await selectAll(() => sb.from('collection_items').select('card_id,normal,foil,updated_at').eq('user_id', uid).order('card_id'));
   const deckRows = await selectAll(() => sb.from('decks').select('*').eq('user_id', uid).order('id'));
@@ -806,6 +837,8 @@ async function firstSync(uid) {
     decks: autoPlan(!store.decks.length, !remoteDecks.length, sameById(store.decks, remoteDecks, deckKey)),
     matches: autoPlan(!store.matches.length, !remoteMatches.length, sameById(store.matches, remoteMatches, matchKey)),
   };
+  // Datos de otra cuenta: subirlos («device») solo si se elige.
+  if (foreign) for (const kind of Object.keys(plan)) if (plan[kind] === 'device') plan[kind] = null;
   const open = Object.keys(plan).filter((kind) => !plan[kind]);
   if (open.length) {
     const size = (how, kind) => (kind === 'cards'
@@ -819,7 +852,7 @@ async function firstSync(uid) {
       remote: size('cloud', kind),
       results: Object.fromEntries(options[kind].map((how) => [how, size(how, kind)])),
     }));
-    const answers = await askChoice({ questions, auto: Object.keys(plan).filter((kind) => plan[kind]) });
+    const answers = await askChoice({ questions, auto: Object.keys(plan).filter((kind) => plan[kind]), foreign });
     if (!answers) return null;
     Object.assign(plan, answers);
   }
@@ -854,12 +887,36 @@ async function firstSync(uid) {
 async function push(uid, snap) {
   const sb = await getClient();
 
-  const rows = [];
+  const ids = [];
   for (const id of new Set([...Object.keys(store.collection), ...Object.keys(snap.collection)])) {
     const l = store.collection[id] ?? { n: 0, f: 0 };
     const r = snap.collection[id] ?? { n: 0, f: 0 };
-    if (l.n !== r.n || l.f !== r.f) rows.push({ user_id: uid, card_id: id, normal: l.n, foil: l.f });
+    if (l.n !== r.n || l.f !== r.f) ids.push(id);
   }
+  // Lo que hay ahora en la nube de esas cartas: si otro dispositivo las cambió después de la foto (p. ej.
+  // los dos sin conexión), lo de aquí se suma encima en vez de pisarlo (rebaseCount).
+  const cloudNow = {};
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await sb.from('collection_items').select('card_id,normal,foil').eq('user_id', uid).in('card_id', ids.slice(i, i + 200));
+    if (error) throw error;
+    for (const r of data) cloudNow[r.card_id] = { n: r.normal, f: r.foil };
+  }
+  const rows = [];
+  let rebased = false;
+  for (const id of ids) {
+    const l = store.collection[id] ?? { n: 0, f: 0 };
+    const v = rebaseCount(cloudNow[id], l, snap.collection[id]);
+    if (v.n !== l.n || v.f !== l.f) {
+      // Otro dispositivo las quitó: también van al historial de este.
+      if (l.n > v.n) store.logRemoval(id, l.n - v.n, false, 'otro dispositivo');
+      if (l.f > v.f) store.logRemoval(id, l.f - v.f, true, 'otro dispositivo');
+      if (v.n || v.f) store.collection[id] = v;
+      else delete store.collection[id];
+      rebased = true;
+    }
+    rows.push({ user_id: uid, card_id: id, normal: v.n, foil: v.f });
+  }
+  if (rebased) store.persist(); // la colección de aquí ya lleva también lo del otro dispositivo
   for (let i = 0; i < rows.length; i += 500) {
     const chunk = rows.slice(i, i + 500);
     const { error } = await sb.from('collection_items').upsert(chunk, { onConflict: 'user_id,card_id' });

@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readBackup, mergeBackup, joinCollection, joinById, countCards, sameCollection, sameById, autoPlan } from '../web/js/merge.js';
+import { readBackup, mergeBackup, joinCollection, joinById, countCards, sameCollection, sameById, autoPlan, rebaseCount } from '../web/js/merge.js';
 
 const here = () => ({
   collection: { a: { n: 2, f: 0 }, b: { n: 1, f: 1 } },
@@ -92,4 +92,15 @@ test('cuándo no hace falta preguntar', () => {
   const key = (x) => JSON.stringify(x);
   assert.ok(sameById([{ id: 1, v: 'a' }, { id: 2, v: 'b' }], [{ id: 2, v: 'b' }, { id: 1, v: 'a' }], key), 'el orden no cuenta');
   assert.ok(!sameById([{ id: 1, v: 'a' }], [{ id: 1, v: 'b' }], key));
+});
+
+test('subir una carta cambiada aquí suma lo que cambió otro dispositivo, sin pisarlo', () => {
+  // Foto 1; aquí pasa a 2 (+1) y en la nube otro dispositivo la dejó en 3 (+2): quedan 4.
+  assert.deepEqual(rebaseCount({ n: 3, f: 0 }, { n: 2, f: 0 }, { n: 1, f: 0 }), { n: 4, f: 0 });
+  // Nadie más la tocó: se sube lo de aquí.
+  assert.deepEqual(rebaseCount({ n: 1, f: 1 }, { n: 0, f: 2 }, { n: 1, f: 1 }), { n: 0, f: 2 });
+  // Carta nueva aquí, sin fila en la nube ni en la foto.
+  assert.deepEqual(rebaseCount(undefined, { n: 2, f: 1 }, undefined), { n: 2, f: 1 });
+  // Quitada aquí y quitada también en la nube: no baja de 0.
+  assert.deepEqual(rebaseCount({ n: 0, f: 0 }, { n: 0, f: 0 }, { n: 2, f: 0 }), { n: 0, f: 0 });
 });

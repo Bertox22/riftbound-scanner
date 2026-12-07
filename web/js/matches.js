@@ -417,7 +417,7 @@ function rateBar(r) {
 // Eventos: texto libre; se agrupan sin mayúsculas ni espacios de más («tienda X» = «Tienda  X»).
 const eventKey = (m) => (m.event ?? '').trim().replace(/\s+/g, ' ').toLowerCase() || 'none';
 /** Clave de evento → cómo se escribe más a menudo (la primera vez que empata, la más reciente). */
-function eventNames() {
+export function eventNames() {
   const counts = new Map();
   for (const m of store.matches) {
     const k = eventKey(m);

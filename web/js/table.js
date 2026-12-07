@@ -25,7 +25,7 @@ import { cloud, searchProfiles } from './cloud.js';
 import {
   allLegends, legendTitle, legendChamp, canonicalLegend, deckById, blankMatch, deriveFromPoints, saveMatch, editMatch,
   battlefieldChooser, battlefieldName, canonicalBattlefield, deckBattlefields, rivalDeckField,
-  rivalDeckLegend, rivalDeckBattlefields, loadRivalDecks,
+  rivalDeckLegend, rivalDeckBattlefields, loadRivalDecks, eventNames,
 } from './matches.js';
 
 let ctx; // { byId, showView }
@@ -100,7 +100,11 @@ export function openSetup() {
   if (t()) return openTable(); // ya hay una en marcha
   const dlg = $('#match-dialog');
   const lastDeck = store.matches.find((m) => m.deck && deckById(m.deck))?.deck ?? store.decks[0]?.id ?? null;
-  const s = { deck: lastDeck, legend: null, oppName: '', account: null, oppDeck: null, oppLegend: null, bestOf: 1, target: 8, timer: store.settings.tableTimer ?? 0 };
+  // En un torneo, el evento de la ronda anterior (si la última partida es de hace menos de 12 h).
+  const recent = store.matches[0];
+  const lastEvent = recent && Date.now() - recent.at < 12 * 3600000 ? recent.event ?? '' : '';
+  const s = { deck: lastDeck, legend: null, oppName: '', account: null, oppDeck: null, oppLegend: null, event: lastEvent, bestOf: 1, target: 8, timer: store.settings.tableTimer ?? 0 };
+  const events = [...eventNames().values()];
   let choosing = null; // 'me' | 'opp': mostrando la cuadrícula de Leyendas
   let found = []; // cuentas que coinciden con el nombre del rival
   let searchTimer = null;
@@ -190,6 +194,13 @@ export function openSetup() {
             : choosing === 'opp'
               ? legendChooser(s.oppLegend, (id) => { s.oppLegend = id; choosing = null; draw(); })
               : legendButton(s.oppLegend, 'Elegir su Leyenda', () => { choosing = 'opp'; draw(); })),
+        el('label', { class: 'match-field' },
+          el('span', { class: 'match-label', text: 'Evento (opcional)' }),
+          el('input', {
+            name: 'event', value: s.event, maxlength: 80, list: 'mesa-events', placeholder: 'Casual, Tienda X, Regional…',
+            oninput: (e) => { s.event = e.target.value; },
+          }),
+          el('datalist', { id: 'mesa-events' }, ...events.map((ev) => el('option', { value: ev })))),
         el('div', { class: 'match-field' },
           el('span', { class: 'match-label', text: 'Formato' }),
           segmented('Formato', [[1, 'Un juego'], [3, 'Al mejor de 3']], s.bestOf, (v) => { s.bestOf = v; draw(); })),
@@ -217,6 +228,7 @@ function start(s, myLegend) {
     id: crypto.randomUUID?.() ?? String(Date.now()), started: Date.now(), bestOf: s.bestOf, target: s.target,
     me: { deck: s.deck, legend: myLegend },
     opp: { name: s.oppName.trim(), legend: s.oppLegend, account: s.account, deck: s.account ? s.oppDeck : null },
+    event: s.event.trim().replace(/\s+/g, ' '),
     games: [[0, 0]], fields: [[null, null]], starts: [null], first: null, start: null, chooser: null,
     timer: s.timer ? { total: s.timer * 60000, endsAt: Date.now() + s.timer * 60000, left: null, rang: false } : null, undo: [],
   });
@@ -468,6 +480,12 @@ function openMenu() {
               btn('Desactivar', () => setTimer(null), 'ghost')))
           : el('div', { class: 'actions' },
             ...TIMERS.filter(([m]) => m).map(([m, label]) => btn(label, () => newTimer(m))))),
+      // Rendirse cierra el juego aunque vaya 0–0: quien gana se apunta los puntos de victoria.
+      leader() === null && el('div', { class: 'match-field' },
+        el('span', { class: 'match-label', text: t().bestOf > 1 ? `Rendición (juego ${t().games.length})` : 'Rendición' }),
+        el('div', { class: 'actions' },
+          el('button', { class: 'btn small ghost', type: 'button', onclick: () => { if (concede('me')) dlg.close(); } }, 'Me rindo'),
+          el('button', { class: 'btn small ghost', type: 'button', onclick: () => { if (concede('opp')) dlg.close(); } }, `${oppLabel()} se rinde`))),
       el('div', { class: 'match-field' },
         el('span', { class: 'match-label', text: 'Marcador' }),
         el('div', { class: 'actions' },
@@ -588,6 +606,25 @@ function nextGame() {
   if (tb.chooser) flash(tb.chooser === 'me' ? 0 : 1);
 }
 
+/**
+ * Alguien se rinde en el juego que se está jugando: el otro lo gana con los puntos de victoria (o uno
+ * más que quien se rinde) y quien se rinde se queda con los suyos. Se puede deshacer.
+ */
+function concede(who) {
+  const g = current();
+  const w = who === 'me' ? 1 : 0; // el que gana
+  const name = who === 'me' ? 'Te rindes' : `${oppLabel()} se rinde`;
+  const pts = Math.max(g[w], t().target, g[1 - w] + 1);
+  const shown = w === 0 ? `${pts}–${g[1]}` : `${g[0]}–${pts}`;
+  if (!confirm(`${name}: el juego ${t().games.length} quedará ${shown}. ¿Seguir?`)) return false;
+  remember();
+  g[w] = pts;
+  store.saveTable();
+  renderTable();
+  toast(`${name}. Juego ${t().games.length}: ${shown}.`);
+  return true;
+}
+
 /** Vuelve los puntos a 0 (se puede deshacer). Devuelve si se hizo. */
 function reset() {
   if (!confirm('¿Reiniciar la partida? Los puntos vuelven a 0.')) return false;
@@ -653,6 +690,7 @@ function toMatch(tb) {
     oppDeck: friend ? tb.opp.deck ?? null : null,
     points: games, starts: kept.map(([, , s]) => s), first: side[startOfGame(tb, 0)] ?? null,
     battlefields: fields.some(([x, y]) => x || y) ? fields : [],
+    event: tb.event ?? '',
   };
   deriveFromPoints(m);
   if (!m.result) { // un marcador que no es de "al mejor de 3" (p. ej. con un juego empatado)
