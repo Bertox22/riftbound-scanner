@@ -7,6 +7,23 @@ funciona sin conexión.
 
 **App:** https://bertox22.github.io/riftbound-scanner/
 
+**Novedades de la versión 91 (arreglos):**
+- **Sincronización más segura:** si cambias la misma carta en dos dispositivos (por ejemplo, los dos
+  sin conexión), ahora se suman los dos cambios; antes el último en subir pisaba al otro. Si en el
+  dispositivo había datos de otra cuenta, la app ya no los sube a la tuya sin preguntar (y propone
+  quedarte con los de tu cuenta). Con mala cobertura ya no se queda en «Sincronizando…»: corta a los
+  30 s y lo reintenta sola, y con la app a la vista baja lo de otros dispositivos cada 3 minutos.
+  «Salir» pide confirmación y avisa si quedan cambios sin subir.
+- **Mesa:** al iniciar la partida se puede poner el **evento** (con los que ya has usado como
+  sugerencia; si la última partida es de hoy, viene puesto), y en el menú de la partida, **«Me rindo» /
+  «X se rinde»**, también con 0–0: quien gana el juego se apunta los puntos de victoria.
+- **Exportar la colección** (CSV y Excel) lleva las columnas «Normales» y «Foil», así que al volver a
+  importarla no se pierden las foil.
+- **Escanear:** pasadas 60 cartas, «Ver las otras N cartas» en la lista; y «Reconocer desde una foto»
+  avisa si la foto no se puede leer (por ejemplo, una HEIC) en vez de quedarse en «Analizando foto…».
+- **Editor de mazos en el móvil:** los botones de arriba bajan a otra línea en vez de salirse de la
+  pantalla, y «Copiar lista» funciona aunque el navegador no deje usar el portapapeles.
+
 **Novedades de la versión 90:** **«Lista completa» en el progreso de cada set** (Colección → Sets → un
 set): además de «Lo que falta», todas las cartas del set en el orden del álbum (cada variante detrás de
 su carta; runas, tokens y especiales al final), 3 por fila en el móvil como una hoja de 9. Las que tienes
