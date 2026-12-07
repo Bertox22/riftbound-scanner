@@ -31,6 +31,46 @@ export function toast(msg, ms = 2200, action = null) {
   toastTimer = setTimeout(hide, action ? Math.max(ms, 5000) : ms);
 }
 
+/**
+ * Pregunta en una hoja de la app (en vez del confirm() del navegador, que bloquea y no sigue el diseño).
+ * `buttons`: [{ label, value, kind: 'primary' | 'danger' | 'ghost' }], el principal al final (a la
+ * derecha). Devuelve el `value` del botón pulsado, o null si se cierra sin elegir.
+ */
+export function ask(title, text, buttons) {
+  const d = $('#ask-dialog');
+  return new Promise((resolve) => {
+    let value = null;
+    let mine = null; // el paso del historial de esta hoja (back.js lo pone justo después de abrirla)
+    // Al cerrarse, back.js deshace su paso con history.back(), que llega más tarde: se espera a que llegue
+    // para que lo que venga después (otra hoja, salir de la Mesa) no se cruce con él.
+    const done = () => {
+      d.removeEventListener('close', done);
+      if (!mine || history.state?.sheet !== mine) return resolve(value);
+      const go = () => { clearTimeout(timer); removeEventListener('popstate', go); setTimeout(() => resolve(value)); };
+      const timer = setTimeout(go, 600);
+      addEventListener('popstate', go);
+    };
+    const pick = (v) => { value = v; d.close(); };
+    d.replaceChildren(
+      el('div', { class: 'dialog-head' },
+        el('h2', { id: 'ask-title', text: title }),
+        el('button', { class: 'icon-btn', type: 'button', title: 'Cerrar', 'aria-label': 'Cerrar', onclick: () => d.close() }, '✕')),
+      ...[text].flat().filter(Boolean).map((p) => el('p', { class: 'ask-text', text: p })),
+      el('div', { class: 'actions ask-actions' },
+        ...buttons.map((b) => el('button', { class: `btn ${b.kind ?? 'ghost'}`, type: 'button', onclick: () => pick(b.value) }, b.label))),
+    );
+    d.addEventListener('close', done);
+    if (!d.open) d.showModal();
+    queueMicrotask(() => queueMicrotask(() => { mine = history.state?.sheet ?? null; }));
+    d.querySelector('.ask-actions .btn:last-child')?.focus();
+  });
+}
+
+/** Sí o no en una hoja de la app: true si se pulsa `ok`. */
+export const confirmSheet = async (title, text, ok, kind = 'primary') => (await ask(title, text, [
+  { label: 'Cancelar', value: false }, { label: ok, value: true, kind },
+])) === true;
+
 export function cardImg(card, cls = 'thumb') {
   return el('img', { class: cls, src: card.thumb, alt: card.name, loading: 'lazy', decoding: 'async', dataset: { orient: card.orientation } });
 }

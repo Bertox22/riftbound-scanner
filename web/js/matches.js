@@ -17,6 +17,7 @@ import { $, el, toast, cardImg, baseName, download } from './ui.js';
 import { cloud, onCloudChange, fetchIncoming, dismissIncoming, mirrorId, fetchUserDecks } from './cloud.js';
 import { lineChart, dayText } from './pricehistory.js';
 import { toCsv } from './export.js';
+import { activeTournament, roundText, renderTournament } from './tournament.js';
 
 const RESULTS = { win: 'Victoria', loss: 'Derrota', draw: 'Empate' };
 const RESULT_SHORT = { win: 'V', loss: 'D', draw: 'E' };
@@ -415,7 +416,7 @@ function rateBar(r) {
 }
 
 // Eventos: texto libre; se agrupan sin mayúsculas ni espacios de más («tienda X» = «Tienda  X»).
-const eventKey = (m) => (m.event ?? '').trim().replace(/\s+/g, ' ').toLowerCase() || 'none';
+export const eventKey = (m) => (m.event ?? '').trim().replace(/\s+/g, ' ').toLowerCase() || 'none';
 /** Clave de evento → cómo se escribe más a menudo (la primera vez que empata, la más reciente). */
 export function eventNames() {
   const counts = new Map();
@@ -587,6 +588,7 @@ function render() {
   if (deckFilter && !store.matches.some((m) => (m.deck ?? 'none') === deckFilter)) deckFilter = '';
   if (eventFilter && !store.matches.some((m) => eventKey(m) === eventFilter)) eventFilter = '';
   const list = filtered();
+  renderTournament();
   renderStats(list);
   const n = store.matches.length;
   $('#match-count').textContent = n ? String(n) : '';
@@ -620,7 +622,7 @@ function emptyMatches() {
 
 // ---------- Hoja para apuntar o editar ----------
 
-function segmented(name, options, value, onpick, cls = '') {
+export function segmented(name, options, value, onpick, cls = '') {
   return el('div', { class: `segmented ${cls}`, role: 'radiogroup', 'aria-label': name },
     ...options.map(([v, label, cls]) => el('button', {
       type: 'button', role: 'radio', class: cls, 'aria-checked': String(v === value), dataset: { v: String(v) },
@@ -860,13 +862,19 @@ function openSheet(existing, deckId = null, draft = null) {
   const editing = !!existing;
   const m = existing ? structuredClone(existing) : draft ?? blankMatch();
   if (deckId) m.deck = deckId;
+  // En un torneo, la partida nueva ya lleva el evento y el mazo.
+  const tour = !existing && !draft ? activeTournament() : null;
+  if (tour) {
+    m.event = tour.name;
+    if (!deckId && deckById(tour.deck)) m.deck = tour.deck;
+  }
   if (!m.points?.length) m.points = [[null, null]];
   m.battlefields = m.points.map((_, i) => [...bfOf(m, i)]); // uno por juego, al lado de sus puntos
   m.starts = m.points.map((_, i) => startOf(m, i)); // quién empezó cada juego
   let choosing = false; // mostrando la cuadrícula de Leyendas
   let pickingBf = null; // { i, side }: eligiendo el Campo de ese juego
   let q = '';
-  let more = editing && !!(m.score || (m.points.length === 1 && m.first != null) || m.event || m.notes); // "Más datos" abierto
+  let more = !!tour || editing && !!(m.score || (m.points.length === 1 && m.first != null) || m.event || m.notes); // "Más datos" abierto
 
   const draw = () => {
     const rivalName = m.rival ? rivalOptions(m).find(([id]) => id === m.rival)?.[1] : null;
@@ -980,7 +988,7 @@ function openSheet(existing, deckId = null, draft = null) {
           if (!m.result) return toast('Elige el resultado.');
           saveMatch(m);
           dlg.close();
-          toast(editing || draft ? 'Partida guardada' : `${RESULTS[m.result]} apuntada`);
+          toast(roundText(m) ?? (editing || draft ? 'Partida guardada' : `${RESULTS[m.result]} apuntada`), 4000);
         },
       },
         el('div', { class: 'match-field' },

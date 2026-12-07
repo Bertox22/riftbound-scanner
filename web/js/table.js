@@ -20,13 +20,14 @@
 // deshacer no toca el temporizador). El centro de la barra abre el menú: temporizador y reiniciar.
 
 import { store } from './store.js';
-import { $, el, toast, cardImg } from './ui.js';
+import { $, el, toast, cardImg, ask, confirmSheet } from './ui.js';
 import { cloud, searchProfiles } from './cloud.js';
 import {
   allLegends, legendTitle, legendChamp, canonicalLegend, deckById, blankMatch, deriveFromPoints, saveMatch, editMatch,
   battlefieldChooser, battlefieldName, canonicalBattlefield, deckBattlefields, rivalDeckField,
   rivalDeckLegend, rivalDeckBattlefields, loadRivalDecks, eventNames,
 } from './matches.js';
+import { activeTournament, rounds, roundText, renderTournament, openTournamentSetup } from './tournament.js';
 
 let ctx; // { byId, showView }
 let wakeLock = null;
@@ -104,6 +105,10 @@ export function openSetup() {
   const recent = store.matches[0];
   const lastEvent = recent && Date.now() - recent.at < 12 * 3600000 ? recent.event ?? '' : '';
   const s = { deck: lastDeck, legend: null, oppName: '', account: null, oppDeck: null, oppLegend: null, event: lastEvent, bestOf: 1, target: 8, timer: store.settings.tableTimer ?? 0 };
+  // En un torneo, cada ronda empieza con su evento, tu mazo, el formato y el temporizador: solo falta el rival.
+  const tour = activeTournament();
+  if (tour) Object.assign(s, { event: tour.name, bestOf: tour.bestOf, timer: tour.timer }, deckById(tour.deck) ? { deck: tour.deck } : {});
+  const title = tour ? `Ronda ${rounds(tour).length + 1}` : 'Iniciar partida';
   const events = [...eventNames().values()];
   let choosing = null; // 'me' | 'opp': mostrando la cuadrícula de Leyendas
   let found = []; // cuentas que coinciden con el nombre del rival
@@ -130,7 +135,7 @@ export function openSetup() {
     if (deckLegend) { s.oppLegend = deckLegend; if (choosing === 'opp') choosing = null; }
     dlg.replaceChildren(
       el('div', { class: 'dialog-head' },
-        el('h2', { text: 'Iniciar partida' }),
+        el('h2', { text: title }),
         el('button', { class: 'icon-btn', type: 'button', title: 'Cerrar', 'aria-label': 'Cerrar', onclick: () => dlg.close() }, '✕')),
       el('form', {
         class: 'match-form',
@@ -141,6 +146,11 @@ export function openSetup() {
           start(s, myLegend());
         },
       },
+        // Un torneo: el evento, el mazo, el formato y el temporizador se quedan puestos para todas las rondas.
+        !tour && el('button', {
+          type: 'button', class: 'link small tour-link',
+          onclick: () => openTournamentSetup({ event: s.event, deck: s.deck }, () => openSetup()),
+        }, '¿Es un torneo? Deja puestos el evento, el mazo y el formato para todas las rondas'),
         el('label', { class: 'match-field' },
           el('span', { class: 'match-label', text: 'Tu mazo' }),
           el('select', { onchange: (e) => { s.deck = e.target.value || null; draw(); } },
@@ -269,17 +279,19 @@ function half(side) {
     const to = Math.max(0, Math.min(99, current()[side] + d));
     if (to === current()[side]) return;
     remember();
+    const before = leader();
     current()[side] = to;
     store.saveTable();
     navigator.vibrate?.(10);
-    renderTable();
+    // Solo cambia esta mitad (y la barra), salvo que cambie quién gana el juego, que se ve en las dos.
+    if (leader() === before) refreshHalf(side); else renderTable();
   };
   const filled = Math.min(score, tb.target);
   return el('section', {
     class: `mesa-half${side === 1 ? ' flipped' : ''}${won ? ' won' : ''}`,
     style: `--tint: ${tint}`, 'aria-label': `${name}: ${score} puntos`,
   },
-    legend && el('div', { class: 'mesa-art', style: `background-image: url("${legend.image}")`, 'aria-hidden': 'true' }),
+    legend && store.settings.tableArt !== false && el('div', { class: 'mesa-art', style: `background-image: url("${legend.image}")`, 'aria-hidden': 'true' }),
     el('header', { class: 'mesa-head' },
       el('div', { class: 'mesa-who' },
         el('strong', { text: name }),
@@ -387,6 +399,17 @@ function renderTable() {
   tickClock();
 }
 
+/** Repinta solo una mitad y la barra: la otra, con su ilustración, se queda como está (gasta menos). */
+function refreshHalf(side) {
+  const root = $('#mesa');
+  const halves = root.querySelectorAll(':scope > .mesa-half'); // [rival, tú]
+  const barNode = root.querySelector(':scope > .mesa-bar');
+  if (halves.length !== 2 || !barNode || drawing) return renderTable();
+  halves[side === 0 ? 1 : 0].replaceWith(half(side));
+  barNode.replaceWith(bar());
+  tickClock();
+}
+
 // ---------- Deshacer ----------
 
 /** Guarda cómo está la mesa antes de una acción, para poder deshacerla (sin el temporizador). */
@@ -443,7 +466,18 @@ function setTimer(tm) {
   t().timer = tm;
   store.saveTable();
   renderTable();
+  runClock();
 }
+
+/** El reloj solo se mueve si hay temporizador y la mesa está a la vista: una vez por segundo. */
+function runClock() {
+  clearInterval(clockTimer);
+  clockTimer = null;
+  if (t()?.timer && !$('#mesa').hidden) clockTimer = setInterval(tickClock, 1000);
+}
+
+/** ¿Se ha acabado el tiempo de la ronda? */
+const timeUp = () => !!t()?.timer && clockLeft(t().timer) <= 0;
 const pauseTimer = (tm) => setTimer({ ...tm, left: clockLeft(tm), endsAt: null });
 const resumeTimer = (tm) => setTimer({ ...tm, endsAt: Date.now() + tm.left, left: null });
 /** Sumar o quitar minutos (para cuadrar con el reloj del juez). Si vuelve a quedar tiempo, volverá a avisar. */
@@ -484,12 +518,21 @@ function openMenu() {
       leader() === null && el('div', { class: 'match-field' },
         el('span', { class: 'match-label', text: t().bestOf > 1 ? `Rendición (juego ${t().games.length})` : 'Rendición' }),
         el('div', { class: 'actions' },
-          el('button', { class: 'btn small ghost', type: 'button', onclick: () => { if (concede('me')) dlg.close(); } }, 'Me rindo'),
-          el('button', { class: 'btn small ghost', type: 'button', onclick: () => { if (concede('opp')) dlg.close(); } }, `${oppLabel()} se rinde`))),
+          el('button', { class: 'btn small ghost', type: 'button', onclick: async () => { if (await concede('me')) dlg.close(); } }, 'Me rindo'),
+          el('button', { class: 'btn small ghost', type: 'button', onclick: async () => { if (await concede('opp')) dlg.close(); } }, `${oppLabel()} se rinde`))),
+      // Sin las ilustraciones de fondo la mesa gasta menos (y se recuerda para la próxima).
+      el('div', { class: 'match-field' },
+        el('span', { class: 'match-label', text: 'Pantalla' }),
+        el('div', { class: 'actions' },
+          btn(store.settings.tableArt === false ? 'Poner ilustraciones' : 'Quitar ilustraciones (gasta menos)', () => {
+            store.settings.tableArt = store.settings.tableArt === false;
+            store.saveSettings();
+            renderTable();
+          }, 'ghost'))),
       el('div', { class: 'match-field' },
         el('span', { class: 'match-label', text: 'Marcador' }),
         el('div', { class: 'actions' },
-          el('button', { class: 'btn small danger', type: 'button', onclick: () => { if (reset()) dlg.close(); } }, 'Reiniciar la partida')))),
+          el('button', { class: 'btn small danger', type: 'button', onclick: async () => { if (await reset()) dlg.close(); } }, 'Reiniciar la partida')))),
     );
   };
   draw();
@@ -499,7 +542,7 @@ function openMenu() {
     const tm = t()?.timer;
     const node = dlg.querySelector('.mesa-menu-clock');
     if (tm && node) node.textContent = clockText(clockLeft(tm));
-  }, 500);
+  }, 1000);
   if (!dlg.open) dlg.showModal();
 }
 
@@ -510,8 +553,7 @@ export function openTable() {
   if (location.hash !== '#mesa') history.pushState({ mesa: true }, '', '#mesa');
   renderTable();
   keepAwake();
-  clearInterval(clockTimer);
-  clockTimer = setInterval(tickClock, 500);
+  runClock();
 }
 
 function closeTable() {
@@ -582,14 +624,14 @@ function flash(side) {
   document.querySelectorAll('.mesa-half')[side === 0 ? 1 : 0]?.classList.add('picked');
 }
 
-function nextGame() {
+async function nextGame() {
   const [a, b] = current();
   if (!a && !b) return toast('Este juego aún no tiene puntos.');
   const n = t().games.length;
   const third = decided(); // 2–0: el tercero se juega aunque la partida ya esté decidida
-  if (!confirm(third
-    ? `¿Jugar el tercer juego? El juego ${n} (${a}–${b}) se guarda y la partida acabará 3–0 o 2–1.`
-    : `¿Terminar el juego ${n} (${a}–${b})? Se guarda y empieza el juego ${n + 1}.`)) return;
+  if (!await confirmSheet(third ? 'Jugar el tercer juego' : `Terminar el juego ${n}`, third
+    ? `El juego ${n} (${a}–${b}) se guarda y la partida acabará 3–0 o 2–1.`
+    : `El juego ${n} (${a}–${b}) se guarda y empieza el juego ${n + 1}.`, third ? 'Jugar el 3.º' : 'Terminar juego')) return;
   remember();
   const tb = t();
   fieldsNow(); // que el juego cerrado tenga su sitio en los Campos
@@ -610,13 +652,13 @@ function nextGame() {
  * Alguien se rinde en el juego que se está jugando: el otro lo gana con los puntos de victoria (o uno
  * más que quien se rinde) y quien se rinde se queda con los suyos. Se puede deshacer.
  */
-function concede(who) {
+async function concede(who) {
   const g = current();
   const w = who === 'me' ? 1 : 0; // el que gana
   const name = who === 'me' ? 'Te rindes' : `${oppLabel()} se rinde`;
   const pts = Math.max(g[w], t().target, g[1 - w] + 1);
   const shown = w === 0 ? `${pts}–${g[1]}` : `${g[0]}–${pts}`;
-  if (!confirm(`${name}: el juego ${t().games.length} quedará ${shown}. ¿Seguir?`)) return false;
+  if (!await confirmSheet(name, `El juego ${t().games.length} quedará ${shown} y se podrá deshacer.`, who === 'me' ? 'Me rindo' : 'Se rinde')) return false;
   remember();
   g[w] = pts;
   store.saveTable();
@@ -626,8 +668,8 @@ function concede(who) {
 }
 
 /** Vuelve los puntos a 0 (se puede deshacer). Devuelve si se hizo. */
-function reset() {
-  if (!confirm('¿Reiniciar la partida? Los puntos vuelven a 0.')) return false;
+async function reset() {
+  if (!await confirmSheet('Reiniciar la partida', 'Los puntos vuelven a 0 (se puede deshacer).', 'Reiniciar', 'danger')) return false;
   remember();
   const tb = t();
   tb.games = [[0, 0]];
@@ -701,22 +743,44 @@ function toMatch(tb) {
   return m;
 }
 
-function finish() {
+async function finish() {
   const tb = t();
   if (!tb.games.some(([a, b]) => a || b)) {
-    if (confirm('No hay puntos. ¿Cerrar la mesa sin guardar nada?')) { store.saveTable(null); closeTable(); }
+    if (await confirmSheet('Cerrar la mesa', 'No hay puntos: no se guardará nada.', 'Cerrar sin guardar', 'danger')) { store.saveTable(null); closeTable(); }
     return;
   }
-  const m = toMatch(tb);
-  const what = { win: 'victoria', loss: 'derrota', draw: 'empate' }[m.result];
-  const pts = m.points.map(([a, b]) => `${a}–${b}`).join(', ');
-  const early = tb.bestOf > 1 && !decided() ? 'Nadie ha ganado aún 2 juegos. ' : '';
-  if (!confirm(`${early}¿Terminar la partida? Se guardará como ${what} (${pts}).`)) return;
+  // Se acabó el tiempo con un juego a medias: según las reglas de torneo, tras los 3 turnos extra lo gana
+  // quien vaya 2 puntos o más por delante; si no, es empate. Una sola hoja, que ya dice cómo queda (dos
+  // hojas seguidas se cruzan con el paso «atrás» de back.js).
+  const summary = (m) => `${{ win: 'victoria', loss: 'derrota', draw: 'empate' }[m.result]} (${m.points.map(([x, y]) => `${x}–${y}`).join(', ')})`;
+  const withNote = (m, note) => { m.notes = m.notes ? `${m.notes}\n${note}` : note; return m; };
+  const [a, b] = current();
+  const n = tb.games.length;
+  let m;
+  if (timeUp() && leader() === null && (a || b) && Math.abs(a - b) < 2) {
+    const drawn = structuredClone(tb);
+    const top = Math.max(a, b);
+    drawn.games[n - 1] = [top, top];
+    const asDraw = withNote(toMatch(drawn), `J${n}: ${a}–${b} al acabar el tiempo (empate según las reglas de torneo).`);
+    const asIs = toMatch(tb);
+    const how = await ask('Se ha acabado el tiempo', [
+      `Juego ${n}: ${a}–${b}. Tras los 3 turnos extra, si nadie va 2 puntos o más por delante, el juego es empate (reglas de torneo).`,
+      `Con empate la partida queda en ${summary(asDraw)}, y el ${a}–${b} en las notas. Tal cual: ${summary(asIs)}.`,
+    ], [{ label: 'Cancelar', value: null }, { label: 'Tal cual', value: 'raw' }, { label: 'Empate y terminar', value: 'draw', kind: 'primary' }]);
+    if (!how) return;
+    m = how === 'draw' ? asDraw : asIs;
+  } else {
+    m = toMatch(tb);
+    if (timeUp() && leader() === null && (a || b)) withNote(m, `J${n}: ${a}–${b} al acabar el tiempo (gana quien va 2 o más por delante).`);
+    const early = tb.bestOf > 1 && !decided() && !m.notes ? 'Nadie ha ganado aún 2 juegos. ' : '';
+    if (!await confirmSheet('Terminar la partida', `${early}Se guardará como ${summary(m)}.`, 'Terminar')) return;
+  }
   saveMatch(m);
   store.saveTable(null);
   closeTable();
   const saved = store.matches.find((x) => x.id === m.id);
-  toast(m.rival ? `Partida guardada. Le llegará a ${tb.opp.name}.` : 'Partida guardada', 5000, { label: 'Editar', onclick: () => saved && editMatch(saved) });
+  const said = roundText(m) ?? 'Partida guardada';
+  toast(m.rival ? `${said}. Le llegará a ${tb.opp.name}.` : said, 5000, { label: 'Editar', onclick: () => saved && editMatch(saved) });
 }
 
 // ---------- Arranque ----------
@@ -725,6 +789,7 @@ function finish() {
 function refreshButton() {
   const b = $('#btn-table');
   b.textContent = t() ? 'Volver a la mesa' : 'Iniciar partida';
+  renderTournament();
 }
 
 export function initTable(context) {

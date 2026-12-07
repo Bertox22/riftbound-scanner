@@ -7,6 +7,24 @@ funciona sin conexión.
 
 **App:** https://bertox22.github.io/riftbound-scanner/
 
+**Novedades de la versión 92 (torneos y Mesa):**
+- **Modo torneo:** en «Iniciar partida», «¿Es un torneo?» guarda el evento, tu mazo, el formato (al
+  mejor de 3 por defecto) y el temporizador (50 min) para todas las rondas. Arriba de Partidas sale un
+  panel con el torneo, cómo vas (por rondas) y cada ronda con la Leyenda rival y el resultado;
+  «Jugar la ronda N» abre la Mesa con todo puesto (solo falta el rival) y «Apuntar» rellena el evento
+  y el mazo. Al guardar, el aviso dice «Ronda 2 guardada · vas 2–0». «Terminar torneo» enseña el
+  resumen (rondas y juegos, una línea por ronda) con «Copiar resumen». Las rondas son las partidas de
+  ese evento desde el día en que empezó, así que apuntar a mano o con la Mesa cuenta igual; si pasan
+  18 horas sin rondas, el torneo se cierra solo.
+- **Fin del tiempo según las reglas de torneo:** si se acaba el temporizador con un juego a medias y
+  nadie va 2 puntos o más por delante, al terminar la Mesa propone contarlo como **empate** (el
+  marcador real queda en las notas); con 2 o más de ventaja, gana quien va por delante.
+- **La Mesa gasta menos batería:** al sumar un punto solo se vuelve a pintar esa mitad; el reloj solo
+  corre si hay temporizador (una vez por segundo), y en el menú, «Quitar ilustraciones» deja las
+  mitades sin el arte de fondo (se recuerda).
+- **Confirmaciones con el aspecto de la app** en la Mesa (terminar, rendirse, reiniciar…), en vez
+  de la ventana del navegador.
+
 **Novedades de la versión 91 (arreglos):**
 - **Sincronización más segura:** si cambias la misma carta en dos dispositivos (por ejemplo, los dos
   sin conexión), ahora se suman los dos cambios; antes el último en subir pisaba al otro. Si en el
@@ -309,7 +327,11 @@ en una fila. Los perfiles de los amigos usan el mismo aspecto.
   - Al mejor de 3, cuando alguien gana un juego, **«Terminar juego»** lo guarda y empieza el
     siguiente. «Siguiente» cierra un juego sin llegar a los puntos (por ejemplo, si alguien se rinde).
   - **«Terminar»**, cuando la partida ya tiene ganador, la guarda sola en tu historial (y si el rival
-    es un amigo, le llega como partida espejo). Si se termina a medias, avisa antes.
+    es un amigo, le llega como partida espejo). Si se termina a medias, avisa antes. Con el tiempo
+    acabado y un juego a medias se aplican las reglas de torneo: con menos de 2 puntos de ventaja,
+    empate (o «Tal cual»); con 2 o más, gana quien va por delante.
+  - **Modo torneo:** «¿Es un torneo?» en «Iniciar partida» deja puestos evento, mazo, formato y
+    temporizador para cada ronda; el panel de arriba de Partidas lleva la cuenta y el resumen final.
   - Con 2–0, «Jugar el 3.º» deja jugar el tercer juego igualmente (la partida acaba 3–0 o 2–1).
 
   En cada juego se elige el Campo de batalla de cada jugador (primero los del mazo; los ya jugados
@@ -479,7 +501,7 @@ web/                 la app (estática, se puede publicar tal cual)
                      legends.js (Leyendas por dominio),
                      bans.js (cartas baneadas), matches.js (partidas),
                      cloud.js, merge.js y account-ui.js (cuenta y sincronización), profile.js (página de
-                     perfil), friends.js (seguir y amigos), trades.js y tradepick.js (intercambios), table.js (mesa), ledger.js (balance), store.js (localStorage),
+                     perfil), friends.js (seguir y amigos), trades.js y tradepick.js (intercambios), table.js (mesa), tournament.js (modo torneo), ledger.js (balance), store.js (localStorage),
                      import-ui.js, importer.js, export.js, backup.js (importar copia), back.js (botón atrás), prices.js,
                      pricehistory.js (historial de precios y gráficas), testhand.js (mano de prueba),
                      deckimage.js (mazo como imagen), recognizer.js, scanner.js

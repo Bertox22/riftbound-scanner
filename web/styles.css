@@ -407,6 +407,10 @@ dialog::backdrop { background: rgba(0, 0, 0, .7); }
 }
 .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .dialog-head h2 { font-size: 20px; }
+/* Pregunta corta (ask en ui.js): estrecha, con el botón principal a la derecha. */
+#ask-dialog { max-width: 440px; }
+.ask-text { margin: 0 0 12px; color: var(--muted); line-height: 1.5; }
+.ask-actions { justify-content: flex-end; margin-top: 20px; }
 .card-detail { display: grid; grid-template-columns: minmax(0, 260px) 1fr; gap: 20px; }
 .card-detail p { margin: 6px 0; }
 .card-full { width: 100%; border-radius: 12px; }
@@ -658,6 +662,22 @@ dialog input[type=date]:focus { outline: none; border-color: var(--muted); }
 /* Estadísticas de partidas: tres cifras grandes y listas con barra de porcentaje (en dorado: es dato). */
 /* Partidas que te han apuntado tus amigos */
 .match-incoming:empty { display: none; }
+/* Torneo en marcha: encima de todo en Partidas. */
+.tour-panel { display: grid; gap: 14px; padding: 16px; margin-bottom: 16px; border-radius: 6px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.tour-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.tour-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tour-title strong { font-family: 'Cinzel', serif; font-size: 18px; letter-spacing: .04em; color: var(--gold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tour-record { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
+.tour-record strong { font-size: 28px; font-weight: 600; line-height: 1.05; color: var(--accent); font-variant-numeric: tabular-nums; }
+.tour-rounds { display: flex; gap: 8px; overflow-x: auto; list-style: none; margin: 0; padding: 0 0 2px; }
+.tour-round { display: flex; align-items: center; gap: 6px; flex: none; padding: 4px 8px 4px 4px; border-radius: 4px; background: var(--surface-2); }
+.tour-round .thumb.small { width: 28px; border-radius: 3px; }
+.tour-round-n { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; padding-left: 4px; }
+.tour-round .match-result { width: auto; height: 22px; padding: 0 6px; border-radius: 3px; font-size: 12px; }
+.tour-actions { justify-content: flex-end; flex-wrap: wrap; row-gap: 8px; }
+.tour-end { align-self: flex-start; margin-top: 6px; }
+.link.small.tour-link { align-self: flex-start; justify-self: start; color: var(--magic); font-size: 13px; line-height: 1.45; }
+.tour-summary { margin: 0; padding: 12px; border-radius: 4px; background: var(--surface-2); font: inherit; font-size: 14px; line-height: 1.6; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
 .match-incoming { margin-bottom: 16px; }
 .incoming-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .incoming-row {

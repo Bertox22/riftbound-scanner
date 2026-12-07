@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=91">
+  <link rel="stylesheet" href="styles.css?v=92">
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js"></script>
 </head>
 <body>
@@ -185,6 +185,7 @@
           <button id="btn-table" class="btn primary small">Iniciar partida</button>
         </div>
       </div>
+      <div id="match-tournament"></div>
       <div id="match-incoming" class="match-incoming"></div>
       <div id="match-stats" class="match-stats"></div>
       <div id="match-history-head" class="history-head" hidden>
@@ -228,6 +229,7 @@
   <dialog id="balance-dialog"></dialog>
   <dialog id="backup-dialog"></dialog>
   <dialog id="filters-dialog" aria-labelledby="filters-title"></dialog>
+  <dialog id="ask-dialog" class="ask-sheet" aria-labelledby="ask-title"></dialog>
   <div id="mesa" class="mesa" hidden></div>
   <div id="toast" class="toast"></div>
 
@@ -237,44 +239,45 @@
   <script type="importmap">
   {
     "imports": {
-      "./js/account-ui.js": "./js/account-ui.js?v=91",
-      "./js/back.js": "./js/back.js?v=91",
-      "./js/backup.js": "./js/backup.js?v=91",
-      "./js/bans.js": "./js/bans.js?v=91",
-      "./js/cardsheet.js": "./js/cardsheet.js?v=91",
-      "./js/cloud.js": "./js/cloud.js?v=91",
-      "./js/collection.js": "./js/collection.js?v=91",
-      "./js/colfilter.js": "./js/colfilter.js?v=91",
-      "./js/colstats.js": "./js/colstats.js?v=91",
-      "./js/deckimage.js": "./js/deckimage.js?v=91",
-      "./js/deckrules.js": "./js/deckrules.js?v=91",
-      "./js/decks.js": "./js/decks.js?v=91",
-      "./js/export.js": "./js/export.js?v=91",
-      "./js/friends.js": "./js/friends.js?v=91",
-      "./js/import-ui.js": "./js/import-ui.js?v=91",
-      "./js/importer.js": "./js/importer.js?v=91",
-      "./js/ledger.js": "./js/ledger.js?v=91",
-      "./js/matches.js": "./js/matches.js?v=91",
-      "./js/merge.js": "./js/merge.js?v=91",
-      "./js/legends.js": "./js/legends.js?v=91",
-      "./js/meta.js": "./js/meta.js?v=91",
-      "./js/metarules.js": "./js/metarules.js?v=91",
-      "./js/offline.js": "./js/offline.js?v=91",
-      "./js/pricehistory.js": "./js/pricehistory.js?v=91",
-      "./js/prices.js": "./js/prices.js?v=91",
-      "./js/profile.js": "./js/profile.js?v=91",
-      "./js/recognizer.js": "./js/recognizer.js?v=91",
-      "./js/scan.js": "./js/scan.js?v=91",
-      "./js/scanner.js": "./js/scanner.js?v=91",
-      "./js/store.js": "./js/store.js?v=91",
-      "./js/table.js": "./js/table.js?v=91",
-      "./js/testhand.js": "./js/testhand.js?v=91",
-      "./js/tradepick.js": "./js/tradepick.js?v=91",
-      "./js/trades.js": "./js/trades.js?v=91",
-      "./js/ui.js": "./js/ui.js?v=91"
+      "./js/account-ui.js": "./js/account-ui.js?v=92",
+      "./js/back.js": "./js/back.js?v=92",
+      "./js/backup.js": "./js/backup.js?v=92",
+      "./js/bans.js": "./js/bans.js?v=92",
+      "./js/cardsheet.js": "./js/cardsheet.js?v=92",
+      "./js/cloud.js": "./js/cloud.js?v=92",
+      "./js/collection.js": "./js/collection.js?v=92",
+      "./js/colfilter.js": "./js/colfilter.js?v=92",
+      "./js/colstats.js": "./js/colstats.js?v=92",
+      "./js/deckimage.js": "./js/deckimage.js?v=92",
+      "./js/deckrules.js": "./js/deckrules.js?v=92",
+      "./js/decks.js": "./js/decks.js?v=92",
+      "./js/export.js": "./js/export.js?v=92",
+      "./js/friends.js": "./js/friends.js?v=92",
+      "./js/import-ui.js": "./js/import-ui.js?v=92",
+      "./js/importer.js": "./js/importer.js?v=92",
+      "./js/ledger.js": "./js/ledger.js?v=92",
+      "./js/matches.js": "./js/matches.js?v=92",
+      "./js/merge.js": "./js/merge.js?v=92",
+      "./js/legends.js": "./js/legends.js?v=92",
+      "./js/meta.js": "./js/meta.js?v=92",
+      "./js/metarules.js": "./js/metarules.js?v=92",
+      "./js/offline.js": "./js/offline.js?v=92",
+      "./js/pricehistory.js": "./js/pricehistory.js?v=92",
+      "./js/prices.js": "./js/prices.js?v=92",
+      "./js/profile.js": "./js/profile.js?v=92",
+      "./js/recognizer.js": "./js/recognizer.js?v=92",
+      "./js/scan.js": "./js/scan.js?v=92",
+      "./js/scanner.js": "./js/scanner.js?v=92",
+      "./js/store.js": "./js/store.js?v=92",
+      "./js/table.js": "./js/table.js?v=92",
+      "./js/tournament.js": "./js/tournament.js?v=92",
+      "./js/testhand.js": "./js/testhand.js?v=92",
+      "./js/tradepick.js": "./js/tradepick.js?v=92",
+      "./js/trades.js": "./js/trades.js?v=92",
+      "./js/ui.js": "./js/ui.js?v=92"
     }
   }
   </script>
-  <script type="module" src="js/app.js?v=91"></script>
+  <script type="module" src="js/app.js?v=92"></script>
 </body>
 </html>
