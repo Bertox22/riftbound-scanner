@@ -931,6 +931,8 @@ dialog input[type=date]:focus { outline: none; border-color: var(--muted); }
 .slot-chip.sideboard { color: var(--ok); background: #172a1d; }
 .import-footer.deck { align-items: flex-end; }
 .import-footer.deck .deck-name { margin: 0 0 4px; font-size: 16px; }
+.import-footer.deck .import-target { margin: 0 0 6px; flex-wrap: wrap; }
+.import-footer.deck .import-target select { max-width: 100%; }
 .export-all { align-items: center; margin-top: 16px; }
 .stat.bad-stat strong { color: var(--warn); }
 .export-all .muted { color: var(--faint); }
@@ -1713,6 +1715,9 @@ dialog { scrollbar-color: var(--line) transparent; }
 }
 button.build-head { cursor: pointer; }
 button.build-head:hover { background: var(--hover); border-radius: var(--radius); }
+label.merge-pick { cursor: pointer; }
+label.merge-pick:hover { background: var(--hover); border-radius: var(--radius); }
+label.merge-pick input { flex: none; width: 18px; height: 18px; margin: 0; }
 .build-head .thumb.small { width: 44px; flex: none; border-radius: 4px; }
 .build-head .grow { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .build-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

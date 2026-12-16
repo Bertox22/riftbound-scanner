@@ -1,10 +1,11 @@
 // Pantalla de importación (colección o mazo): elegir archivo o pegar lista -> revisar columnas y
-// cartas -> importar a la colección o crear el mazo.
+// cartas -> importar a la colección, crear el mazo o actualizar las cartas de uno que ya tienes.
 
 import { store } from './store.js';
 import { $, el, toast, cardImg, cardCode } from './ui.js';
 import { ROLES, readFile, parseList, parseDeckText, splitHeader, guessMapping, buildIndex, matchRows, searchCards, assembleDeck } from './importer.js';
-import { validate, openEditor, canAddDeck } from './decks.js';
+import { validate, openEditor, canAddDeck, deckDiff } from './decks.js';
+import { updateDeckCards, snapshotOf } from './deckmerge.js';
 
 const STATUS = {
   exact: { icon: '✓', text: 'Exacta (código o set + nº)', cls: 'ok' },
@@ -19,6 +20,7 @@ let ctx; // { cards, byId, openCard }
 let idx;
 let state; // { sheets, sheet, header, data, map, rows, deckName }
 let kind = 'collection'; // o 'deck'
+let target = ''; // con kind 'deck': id del mazo tuyo que se actualiza, o '' para crear uno nuevo
 
 const SLOT_ES = { legend: 'Leyenda', champion: 'Campeón', main: 'Principal', runes: 'Runa', battlefields: 'Campo de batalla', sideboard: 'Sideboard' };
 
@@ -40,6 +42,7 @@ function close() {
 
 function renderStart() {
   const deck = kind === 'deck';
+  const updating = deck && store.decks.find((d) => d.id === target);
   const text = el('textarea', {
     rows: deck ? 12 : 8,
     placeholder: deck
@@ -47,7 +50,8 @@ function renderStart() {
       : '3x Arena Kingpin\nBrawl x2\n1 Supernova (RAD-059)\nAkali - Rogue Assassin',
   });
   show(
-    el('div', { class: 'dialog-head' }, el('h2', { text: deck ? 'Importar mazo' : 'Importar colección' }), el('button', { class: 'icon-btn', onclick: close }, '✕')),
+    el('div', { class: 'dialog-head' }, el('h2', { text: updating ? `Actualizar «${updating.name}»` : deck ? 'Importar mazo' : 'Importar colección' }), el('button', { class: 'icon-btn', onclick: close }, '✕')),
+    updating && el('p', { class: 'small', text: 'Las cartas del mazo se cambian por las de la lista; el nombre, las notas y las partidas se quedan. Lo que tenía antes se guarda como versión, así que las partidas ya jugadas siguen contando con la lista de antes.' }),
     el('p', { class: 'muted', text: deck
       ? 'Pega la lista del mazo (de cualquier web o la que exporta esta app) o elige un archivo. Las secciones (Legend, Champion, Main Deck, Runes, Battlefields…) son opcionales: lo que no tenga sección se coloca según el tipo de carta.'
       : 'Vale cualquier Excel (.xlsx) o CSV: la app adivina qué es cada columna y te enseña cada carta antes de importar nada.' }),
@@ -218,18 +222,41 @@ function deckFooter({ deck, notes }) {
   const full = { ...deck, id: crypto.randomUUID?.() ?? String(Date.now()), name: state.deckName, updated: Date.now() };
   const v = validate(full);
   const lacking = v.missing.reduce((a, [, n]) => a + n, 0);
+  const old = store.decks.find((d) => d.id === target);
+  if (target && !old) target = ''; // se borró mientras tanto
+  const changes = old ? deckDiff(snapshotOf(old), snapshotOf(deck)) : [];
   const nameInput = el('input', { class: 'deck-name', value: state.deckName, oninput: (e) => { state.deckName = e.target.value; } });
+  const where = store.decks.length > 0 && el('label', { class: 'toggle import-target' },
+    el('span', { text: 'Guardar en:' }),
+    el('select', { 'aria-label': 'Dónde guardar la lista', onchange: (e) => { target = e.target.value; renderReview(); } },
+      el('option', { value: '', text: 'Un mazo nuevo', selected: !old }),
+      ...store.decks.map((d) => el('option', { value: d.id, text: `Actualizar «${d.name}»`, selected: d.id === target }))));
+  const empty = !legend && !Object.keys(deck.main).length;
   return el('div', { class: 'import-footer deck' },
     el('div', { class: 'grow' },
-      nameInput,
+      where,
+      old
+        ? el('div', { class: `small ${changes.length ? '' : 'muted'}`, text: changes.length ? `Cambios en «${old.name}»: ${changes.join(', ')}` : `La lista tiene las mismas cartas que «${old.name}».` })
+        : nameInput,
       el('div', { class: 'small', text: `Leyenda: ${legend?.name ?? '—'} · Campeón: ${champion?.name ?? '—'}` }),
       el('div', { class: 'small muted', text: `Principal ${v.mainCount}/40 · Runas ${v.runeCount}/12 · Campos ${deck.battlefields.length}/3 · Sideboard ${v.sideCount}/10${lacking ? ` · te faltan ${lacking} cartas de tu colección` : ' · tienes todas las cartas'}` }),
       notes.map((n) => el('div', { class: 'small muted', text: n })),
       v.issues.length > 0 && el('details', {}, el('summary', { class: 'small warn', text: `${v.issues.length} aviso(s) de reglas` }),
         el('ul', { class: 'issues' }, v.issues.map((i) => el('li', { text: i })))),
     ),
-    el('button', {
-      class: 'btn primary', disabled: !legend && !Object.keys(deck.main).length,
+    old ? el('button', {
+      class: 'btn primary', disabled: empty || !changes.length,
+      onclick: () => {
+        const note = `Lista importada: ${changes.join(', ')}`;
+        const updated = updateDeckCards(old, deck, { matches: store.matches, note: note.length > 120 ? `${note.slice(0, 119)}…` : note });
+        store.decks = store.decks.map((d) => (d.id === old.id ? updated : d));
+        store.saveDecks();
+        close();
+        toast(`«${updated.name}» actualizado (${changes.length} cambio${changes.length === 1 ? '' : 's'}); lo de antes queda como versión`, 3500);
+        openEditor(updated);
+      },
+    }, 'Actualizar mazo') : el('button', {
+      class: 'btn primary', disabled: empty,
       onclick: () => {
         if (!canAddDeck()) return;
         full.name = nameInput.value.trim() || 'Mazo importado';
@@ -243,11 +270,15 @@ function deckFooter({ deck, notes }) {
   );
 }
 
-function open(k) {
+function open(k, deckId = '') {
   kind = k;
+  target = deckId;
   renderStart();
   dlg().showModal();
 }
+
+/** Importar una lista para cambiar las cartas de uno de tus mazos (desde el editor del mazo). */
+export const openDeckImport = (deckId) => open('deck', deckId);
 
 export function initImport(context) {
   ctx = context;

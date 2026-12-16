@@ -13,6 +13,8 @@ import { wantButton } from './trades.js';
 import { openTestHand } from './testhand.js';
 import { shareDeckImage } from './deckimage.js';
 import { banInfo } from './bans.js';
+import { snapshotOf, MAX_VERSIONS, mergeDecks, moveMatches } from './deckmerge.js';
+import { openDeckImport } from './import-ui.js';
 import {
   MAIN_TYPES, MAIN_SIZE, RUNES, BATTLEFIELDS, MAX_COPIES, SIDEBOARD,
   isToken, champTag, ofChampion, legalDomain, section, sum, side, usage, validate as checkDeck, exportText as deckText,
@@ -555,7 +557,9 @@ function renderEditor() {
     curveBox(current),
     el('div', { class: 'actions deck-tools' },
       el('button', { class: 'btn ghost small', disabled: sum(current.main) < 6, onclick: () => openTestHand(current, ctx.byId) }, 'Mano de prueba'),
-      el('button', { class: 'btn ghost small', disabled: !current.legend && !sum(current.main), onclick: (e) => runExport(e.target, () => shareDeckImage(current, ctx.byId, cloud.username ?? '')) }, 'Compartir imagen')),
+      el('button', { class: 'btn ghost small', disabled: !current.legend && !sum(current.main), onclick: (e) => runExport(e.target, () => shareDeckImage(current, ctx.byId, cloud.username ?? '')) }, 'Compartir imagen'),
+      el('button', { class: 'btn ghost small', title: 'Cambia las cartas de este mazo por las de una lista o un archivo (CSV, Excel o texto), sin crear otro mazo', onclick: () => openDeckImport(current.id) }, 'Actualizar con una lista'),
+      store.decks.length > 1 && el('button', { class: 'btn ghost small', title: 'Pasa a este mazo las partidas de otros (p. ej. versiones antiguas) y los borra', onclick: () => openMergeSheet(current) }, 'Juntar mazos')),
     versionsBox(current),
     v.issues.length
       ? el('ul', { class: 'issues' }, v.issues.map((i) => el('li', { class: i.startsWith('⛔') ? 'banned' : null, text: i })))
@@ -654,13 +658,7 @@ function curveBox(deck) {
 // Los cambios se calculan comparando cada foto con la anterior, y las partidas caen en la versión
 // que estaba vigente en su fecha: así se ve «desde que quité X, 7–2».
 
-const MAX_VERSIONS = 20;
 let versionsOpen = false;
-
-const snapshotOf = (d) => structuredClone({
-  legend: d.legend ?? null, champion: d.champion ?? null, main: d.main ?? {}, runes: d.runes ?? {},
-  battlefields: d.battlefields ?? [], sideboard: d.sideboard ?? {},
-});
 
 /** Cambios entre dos fotos del mazo: ["+2 Shuriken Flip", "−1 Brawl (sideboard)", …]. */
 export function deckDiff(a, b) {
@@ -790,6 +788,75 @@ function versionsBox(deck) {
           el('div', { class: 'version-record small', text: recordLine(s.matches) })),
         el('button', { class: 'icon-btn small', title: 'Quitar esta versión', 'aria-label': 'Quitar esta versión', onclick: () => removeVersion(v) }, '✕'));
     }).filter(Boolean)));
+}
+
+// ---------- Juntar mazos ----------
+
+/**
+ * Hoja para juntar otros mazos en `target` (p. ej. «Mel v1» y «Mel v2» en «Mel v3»): sus partidas pasan a
+ * `target`, cada uno queda como versión suya (desde su primera partida) y se borran de la lista.
+ * La lógica está en deckmerge.js.
+ */
+function openMergeSheet(target) {
+  const dlg = $('#picker-dialog');
+  const picked = new Set();
+  const others = store.decks.filter((d) => d.id !== target.id);
+  const games = (id) => store.matches.filter((m) => m.deck === id).length;
+  const sameLegend = (d) => {
+    const a = ctx.byId.get(d.legend), b = ctx.byId.get(target.legend);
+    return !a || !b || legendKey(a) === legendKey(b);
+  };
+  // Primero los de la misma Leyenda (lo normal es juntar versiones del mismo mazo).
+  others.sort((a, b) => Number(sameLegend(b)) - Number(sameLegend(a)) || games(b) - games(a));
+
+  const draw = () => {
+    if (dlg.dataset.view !== 'merge') return;
+    const sources = others.filter((d) => picked.has(d.id));
+    const moving = sources.reduce((a, d) => a + games(d.id), 0);
+    const preview = sources.length ? mergeDecks(target, sources, { matches: store.matches, maxVersions: Infinity }) : null;
+    const dropped = preview ? Math.max(0, preview.versions.length - MAX_VERSIONS) : 0;
+    dlg.replaceChildren(...[
+      el('div', { class: 'dialog-head' },
+        el('h2', { text: `Juntar en «${target.name}»` }),
+        el('button', { class: 'icon-btn', title: 'Cerrar', 'aria-label': 'Cerrar', onclick: () => dlg.close() }, '✕')),
+      el('p', { class: 'muted small', text: `Marca los mazos que son versiones anteriores de este. Sus partidas pasan a «${target.name}», que se queda con sus cartas de ahora; cada uno se guarda como una versión (desde su primera partida) para seguir viendo cómo le fue, y después se borra de tu lista.` }),
+      el('ul', { class: 'build-list' }, others.map((d) => {
+        const legend = ctx.byId.get(d.legend);
+        const rec = deckRecord(d.id);
+        return el('li', { class: 'build-row' },
+          el('label', { class: 'build-head merge-pick' },
+            el('input', { type: 'checkbox', checked: picked.has(d.id), onchange: (e) => { if (e.target.checked) picked.add(d.id); else picked.delete(d.id); draw(); } }),
+            legend ? cardImg(legend, 'thumb small') : el('span', { class: 'thumb small' }),
+            el('span', { class: 'grow' },
+              el('strong', { text: d.name }),
+              el('span', { class: 'muted small', text: [legend ? champTag(legend) ?? legendKey(legend) : 'Sin Leyenda', rec ? rec.text : 'Sin partidas', d.versions?.length ? `${d.versions.length} versiones` : ''].filter(Boolean).join(' · ') }),
+              !sameLegend(d) && el('span', { class: 'small warn', text: 'Es de otra Leyenda' }))));
+      })),
+      sources.length > 0 && el('p', { class: 'small', text: `Pasarán ${moving} partida${moving === 1 ? '' : 's'} a «${target.name}» y se borrarán ${sources.length === 1 ? 'el mazo marcado' : `los ${sources.length} mazos marcados`}.` }),
+      dropped > 0 && el('p', { class: 'small warn', text: `Solo caben ${MAX_VERSIONS} versiones: se quitarán las ${dropped} más antiguas (sus partidas pasan a la siguiente versión).` }),
+      el('div', { class: 'actions' },
+        el('button', { class: 'btn primary', disabled: !sources.length, onclick: () => {
+          if (!confirm(`¿Juntar ${sources.map((d) => `«${d.name}»`).join(', ')} en «${target.name}»? Sus partidas pasan a «${target.name}» y esos mazos se borran (quedan como versiones).`)) return;
+          const merged = mergeDecks(target, sources, { matches: store.matches });
+          const ids = sources.map((d) => d.id);
+          const moved = moveMatches(store.matches, ids, target.id);
+          // El torneo en marcha y la partida de la Mesa también pasan al mazo que se queda.
+          if (ids.includes(store.settings.tournament?.deck)) { store.settings.tournament.deck = target.id; store.saveSettings(); }
+          if (ids.includes(store.table?.me?.deck)) { store.table.me.deck = target.id; store.saveTable(); }
+          store.decks = store.decks.filter((d) => !ids.includes(d.id)).map((d) => (d.id === target.id ? merged : d));
+          store.saveMatches();
+          store.saveDecks();
+          dlg.close();
+          openEditor(merged);
+          toast(`Juntados en «${merged.name}»: ${moved} partida${moved === 1 ? '' : 's'} más`, 3500);
+        } }, sources.length ? `Juntar ${sources.length === 1 ? '1 mazo' : `${sources.length} mazos`}` : 'Juntar'),
+        el('button', { class: 'btn ghost', onclick: () => dlg.close() }, 'Cancelar')),
+    ].filter(Boolean));
+  };
+
+  dlg.dataset.view = 'merge';
+  draw();
+  if (!dlg.open) dlg.showModal();
 }
 
 /**

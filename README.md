@@ -7,6 +7,20 @@ funciona sin conexión.
 
 **App:** https://bertox22.github.io/riftbound-scanner/
 
+**Novedades de la versión 96:** **actualizar un mazo con una lista** y **juntar mazos**.
+- En el editor del mazo, **«Actualizar con una lista»** abre la importación (pegar la lista o un CSV,
+  Excel o .txt) para cambiar las cartas de ese mazo sin crear otro. Antes de aceptar se ven los
+  cambios (+2 X, −2 Y). El nombre, las notas y las partidas se quedan; lo que tenía antes se guarda
+  como versión (si no tenía ninguna, como v1 desde su primera partida), así que las partidas ya
+  jugadas siguen contando con la lista de antes. Desde «Importar» en Mis mazos también se puede elegir
+  «Guardar en: Actualizar «…»» en vez de un mazo nuevo.
+- **«Juntar mazos»** (en el editor): marcas otros mazos tuyos, por ejemplo «Mel v1» y «Mel v2», y sus
+  partidas pasan al que tienes abierto («Mel v3»), que se queda con sus cartas. Cada mazo juntado
+  entra como versión desde su primera partida (con las versiones que ya tuviera), así que en «Notas y
+  versiones» se sigue viendo el balance de cada uno, y sus notas se añaden al final de las del mazo.
+  Los juntados se borran de la lista. Salen primero los de la misma Leyenda y se avisa si alguno es de
+  otra. Como máximo caben 20 versiones: si sobran, se quitan las más antiguas.
+
 **Novedades de la versión 95:** la app **ya no recomienda mazos ilegales**. En **Mazos meta** no salen
 las listas que hoy no son legales (sobre todo las que llevan cartas baneadas después del torneo, como
 las de Radiance del 23 de noviembre); arriba se dice cuántas se quedan fuera y las Leyendas más jugadas
@@ -294,6 +308,9 @@ en una fila. Los perfiles de los amigos usan el mismo aspecto.
     ocultan, y se dice cuántas). Cada mazo dice cuánto tienes y lo que cuesta lo que falta; se ve entero, con «Mano de
     prueba», y «Copiar a mis mazos» lo pasa a tus mazos con el torneo en las notas. Sin conexión
     se ven los últimos descargados.
+  - **Actualizar con una lista** (editor del mazo) cambia sus cartas por las de una lista o archivo,
+    guardando lo de antes como versión; **Juntar mazos** pasa a este mazo las partidas de otros (p. ej.
+    versiones antiguas), que quedan como versiones suyas y se borran (deckmerge.js).
   - Se pueden importar listas de cualquier web (secciones Legend/Champion/Main Deck/Runes/Battlefields
     opcionales: lo que no tenga sección se coloca por tipo de carta) o archivos .txt, CSV y Excel.
 - **Partidas:** al acabar una partida apuntas primero tu mazo y el rival, y después el resto: la
@@ -519,7 +536,7 @@ web/                 la app (estática, se puede publicar tal cual)
   sw.js              service worker: app y datos sin conexión, y cabeceras para los hilos del escáner
   js/                app.js (arranque y pestañas), scan.js (escáner), collection.js y colfilter.js (cuadrícula y filtros),
                      colstats.js (resumen, cartas quitadas, progreso por set y valor), cardsheet.js (ficha
-                     de carta), offline.js (sin conexión), decks.js y deckrules.js (mazos y sus reglas),
+                     de carta), offline.js (sin conexión), decks.js y deckrules.js (mazos y sus reglas), deckmerge.js (actualizar con una lista y juntar mazos),
                      meta.js y metarules.js (mazos meta),
                      legends.js (Leyendas por dominio),
                      bans.js (cartas baneadas), matches.js (partidas),
