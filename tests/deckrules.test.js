@@ -159,3 +159,15 @@ test('el baneo vale para todas las versiones de la carta y se avisa una vez', ()
   assert.equal(v.banned.length, 1);
   assert.equal(v.issues.filter((i) => i.startsWith('⛔')).length, 1);
 });
+
+test('legal: lo que falta por completar no lo hace ilegal; un baneo o romper una regla, sí', () => {
+  assert.equal(check(jinxDeck()).legal, true);
+  assert.equal(check({ ...jinxDeck(), battlefields: [], runes: {} }).legal, true, 'a medio hacer');
+  const banned = jinxDeck();
+  banned.main[named('Called Shot').id] = 1;
+  assert.equal(check(banned).legal, false, 'carta baneada');
+  const calm = cards.find((c) => c.type === 'Unit' && !c.supertype && c.domain.length === 1 && c.domain[0] === 'Calm');
+  assert.equal(check({ ...jinxDeck(), main: { ...jinxDeck().main, [calm.id]: 1 } }).legal, false, 'fuera de dominios');
+  const [id] = Object.keys(jinxDeck().main);
+  assert.equal(check({ ...jinxDeck(), main: { ...jinxDeck().main, [id]: 4 } }).legal, false, '4 copias');
+});

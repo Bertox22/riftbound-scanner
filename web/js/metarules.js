@@ -1,7 +1,7 @@
 // Mazos meta (web/data/meta.json, ver tools/meta_decks.py): qué Leyendas dominan los torneos recientes
 // y cómo filtrar y ordenar sus mazos. Sin DOM, para poder probarlo (tests/meta.test.js).
 
-import { legendKey, champTag, usage } from './deckrules.js';
+import { legendKey, champTag, usage, validate } from './deckrules.js';
 
 /**
  * Los mazos del archivo con lo que hace falta para pintarlos: { ...deck, legendCard, event, name }.
@@ -16,6 +16,17 @@ export function metaDecks(meta, byId) {
     const champ = champTag(legendCard) ?? legendKey(legendCard);
     return [{ ...d, sideboard: d.sideboard ?? {}, legendCard, event, name: `${champ} · ${d.player || 'Anónimo'}` }];
   });
+}
+
+/**
+ * Separa los mazos legales hoy de los que no (p. ej. llevan una carta baneada después del torneo):
+ * { legal, illegal }. Los ilegales no se recomiendan: la hoja de mazos meta solo enseña los legales.
+ * now: la fecha con la que se decide si un baneo ya ha entrado (por defecto, hoy).
+ */
+export function splitLegal(decks, { byId, now = new Date() }) {
+  const legal = [], illegal = [];
+  for (const d of decks) (validate(d, { byId, now }).legal ? legal : illegal).push(d);
+  return { legal, illegal };
 }
 
 /**

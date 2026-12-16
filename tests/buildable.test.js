@@ -109,3 +109,18 @@ test('cartas que encajan con una Leyenda: sus dominios, su firma y hasta 3 copia
   assert.equal(fit(named('Kai\'Sa - Daughter of the Void')), 1, 'Furia / Mente: solo la lluvia de Kai\'Sa (Called Shot es de Caos)');
   assert.equal(fit(named('Lux - Lady of Luminosity')), 0, 'Mente / Orden: nada');
 });
+
+test('los mazos ilegales de otros no se recomiendan; los tuyos salen igual', () => {
+  const legal = jinxDeck();
+  const banned = { ...jinxDeck(), id: 'ban', main: { ...jinxDeck().main } };
+  const [id] = Object.keys(banned.main);
+  delete banned.main[id];
+  banned.main[named('Called Shot').id] = 3; // baneada desde marzo de 2026, Caos: encaja con Jinx
+  const owned = (x) => (x === id ? 0 : 99); // del legal faltan 3; del baneado no falta nada
+  const other = bestDeckPerLegend([{ deck: banned, owner: { username: 'x' } }, { deck: legal, owner: { meta: '1.º en X' } }], opts(owned));
+  assert.equal(other.length, 1);
+  assert.equal(other[0].deck, legal, 'el baneado de otro no cuenta aunque lo tengas entero');
+  const mine = bestDeckPerLegend([{ deck: banned, owner: null }, { deck: legal, owner: { meta: '1.º en X' } }], opts(owned));
+  assert.equal(mine[0].deck, banned, 'tu mazo sale aunque no sea legal');
+  assert.equal(mine[0].progress.legal, false);
+});

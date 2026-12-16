@@ -4,9 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { metaDecks, metaLegends, filterMeta } from '../web/js/metarules.js';
+import { metaDecks, metaLegends, filterMeta, splitLegal } from '../web/js/metarules.js';
 import { usage, MAIN_SIZE, RUNES, BATTLEFIELDS } from '../web/js/deckrules.js';
-import { byId, named, jinxDeck } from './helpers.js';
+import { byId, named, jinxDeck, BEFORE_RADIANCE, AFTER_RADIANCE } from './helpers.js';
 
 const events = [
   { name: 'Torneo grande', date: '2026-11-20', players: 120, slug: 'grande' },
@@ -79,4 +79,17 @@ test('el meta.json publicado: cartas conocidas y mazos completos', { skip: !exis
   // Casi todas las cartas deben existir (si cards.json va por detrás, la app oculta ese mazo).
   const known = meta.decks.filter((d) => Object.keys(usage(d)).every((id) => byId.has(id)));
   assert.ok(known.length >= meta.decks.length * 0.9);
+});
+
+test('splitLegal: fuera los que llevan una carta baneada (desde su fecha) o rompen las reglas', () => {
+  const meta = sampleMeta();
+  const rhasa = named('Rhasa the Sunderer'); // Caos, baneada desde el 23 de noviembre de 2026
+  meta.decks[1] = { ...meta.decks[1], main: { ...meta.decks[1].main, [rhasa.id]: 1 } };
+  const decks = metaDecks(meta, byId); // a, b (con Rhasa), c (Jinx con la Leyenda de Ahri: fuera de dominios)
+  const before = splitLegal(decks, { byId, now: BEFORE_RADIANCE });
+  assert.deepEqual(before.legal.map((d) => d.id), ['a', 'b']);
+  assert.deepEqual(before.illegal.map((d) => d.id), ['c']);
+  const after = splitLegal(decks, { byId, now: AFTER_RADIANCE });
+  assert.deepEqual(after.legal.map((d) => d.id), ['a']);
+  assert.deepEqual(after.illegal.map((d) => d.id), ['b', 'c']);
 });

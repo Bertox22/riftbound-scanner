@@ -7,6 +7,13 @@ funciona sin conexión.
 
 **App:** https://bertox22.github.io/riftbound-scanner/
 
+**Novedades de la versión 95:** la app **ya no recomienda mazos ilegales**. En **Mazos meta** no salen
+las listas que hoy no son legales (sobre todo las que llevan cartas baneadas después del torneo, como
+las de Radiance del 23 de noviembre); arriba se dice cuántas se quedan fuera y las Leyendas más jugadas
+se cuentan solo con las legales. En **«¿Qué mazos puedo montar?»**, los mazos de amigos, de la
+comunidad y de torneos solo cuentan si son legales (si el mejor de una Leyenda no lo es, sale el
+siguiente). Tus propios mazos salen siempre, aunque no sean legales, con la marca «No legal».
+
 **Novedades de la versión 94 (privacidad):** las notas de tus partidas y las notas y versiones de tus
 mazos solo las ves tú. Antes las podían leer tus amigos (y el rival de esa partida) y, en un mazo
 compartido o con el perfil público, cualquiera. Tus amigos siguen viendo tus mazos y tus partidas.
@@ -283,7 +290,8 @@ en una fila. Los perfiles de los amigos usan el mismo aspecto.
     de los últimos 30 días, sacados cada noche de riftbound.gg (top 8 con 32 jugadores o más, top 4 con
     16 o más, el ganador si hay menos). Las Leyendas más jugadas (% de esos mazos y torneos ganados),
     filtro por Leyenda, buscador (carta, jugador o torneo) y orden por fecha, puesto o lo que más
-    tienes. Cada mazo dice cuánto tienes y lo que cuesta lo que falta; se ve entero, con «Mano de
+    tienes. Solo salen las listas legales hoy (las que llevan cartas baneadas después del torneo se
+    ocultan, y se dice cuántas). Cada mazo dice cuánto tienes y lo que cuesta lo que falta; se ve entero, con «Mano de
     prueba», y «Copiar a mis mazos» lo pasa a tus mazos con el torneo en las notas. Sin conexión
     se ven los últimos descargados.
   - Se pueden importar listas de cualquier web (secciones Legend/Champion/Main Deck/Runes/Battlefields

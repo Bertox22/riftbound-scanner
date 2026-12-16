@@ -6,7 +6,7 @@
 import { $, el, toast, cardImg, DOMAIN_ES } from './ui.js';
 import { eur } from './prices.js';
 import { legendKey, champTag } from './deckrules.js';
-import { metaDecks, metaLegends, filterMeta, placeText } from './metarules.js';
+import { metaDecks, metaLegends, filterMeta, placeText, splitLegal } from './metarules.js';
 import { missingFor, missingDetails, copyToMyDecks, copyDeckList } from './decks.js';
 import { deckSections } from './profile.js';
 import { openTestHand } from './testhand.js';
@@ -48,6 +48,7 @@ export function openMeta(filter = {}) {
   const dlg = $('#picker-dialog');
   const state = { legend: '', q: '', sort: 'recent', ...filter };
   let meta = null, error = null, limit = PAGE, opened = null, allLegends = false, viewing = null;
+  let decksOk = [], hidden = 0; // solo se enseñan los legales hoy; hidden: cuántos se quedan fuera
   const progressCache = new Map();
   const progress = (d) => {
     if (!progressCache.has(d)) progressCache.set(d, missingFor(d));
@@ -134,8 +135,8 @@ export function openMeta(filter = {}) {
         : 'Cargando los mazos de torneos…' }));
       return;
     }
-    const legends = metaLegends(meta.decks);
-    const decks = filterMeta(meta.decks, state, { byId: ctx.byId, progress });
+    const legends = metaLegends(decksOk);
+    const decks = filterMeta(decksOk, state, { byId: ctx.byId, progress });
     const chosen = legends.find((r) => r.key === state.legend);
     const shown = allLegends || chosen && legends.indexOf(chosen) >= LEGENDS_SHOWN ? legends : legends.slice(0, LEGENDS_SHOWN);
     const search = el('input', {
@@ -152,8 +153,9 @@ export function openMeta(filter = {}) {
     dlg.replaceChildren(...[
       head('Mazos meta'),
       el('p', { class: 'muted small', text: `Los primeros puestos de ${meta.events.length} torneos de los últimos ${meta.days} días, con cuánto tienes de cada lista y lo que costaría lo que falta. Fuente: riftbound.gg · actualizado el ${dateText(meta.updated)}.` }),
+      hidden > 0 && el('p', { class: 'muted small', text: `No salen ${hidden === 1 ? '1 mazo que ya no es legal' : `${hidden} mazos que ya no son legales`} (llevan cartas baneadas después del torneo o no cumplen las reglas).` }),
       el('h3', { class: 'stats-title', text: 'Leyendas más jugadas' }),
-      el('div', { class: 'meta-legends' }, shown.map((r) => legendRow(r, legends[0].decks))),
+      legends.length > 0 && el('div', { class: 'meta-legends' }, shown.map((r) => legendRow(r, legends[0].decks))),
       legends.length > LEGENDS_SHOWN && el('button', { class: 'link small', onclick: () => { allLegends = !allLegends; draw(); } },
         allLegends ? 'Ver menos' : `Ver las ${legends.length} Leyendas`),
       el('div', { class: 'filter-row meta-filters' },
@@ -174,7 +176,12 @@ export function openMeta(filter = {}) {
   dlg.dataset.view = 'meta';
   draw();
   if (!dlg.open) dlg.showModal();
-  loadMeta().then((m) => { meta = m; }, (err) => { console.warn(err); error = err; }).then(draw);
+  loadMeta().then((m) => {
+    meta = m;
+    const { legal, illegal } = splitLegal(m.decks, { byId: ctx.byId });
+    decksOk = legal;
+    hidden = illegal.length;
+  }, (err) => { console.warn(err); error = err; }).then(draw);
 }
 
 export function initMeta(context) {

@@ -57,21 +57,25 @@ export function usage(deck) {
 /**
  * Comprueba un mazo. byId: Map id → carta; owned(id): copias que tienes (para «te faltan»);
  * now: fecha con la que se decide si un baneo ya ha entrado (por defecto, hoy).
- * Devuelve { issues, missing, mainCount, runeCount, sideCount, banned, soon, warnings }.
+ * Devuelve { issues, missing, mainCount, runeCount, sideCount, banned, soon, warnings, legal }.
+ * legal: no rompe ninguna regla ni lleva cartas baneadas; lo que solo falta por completar (Leyenda, Campeón,
+ * cartas, runas o campos que aún no están) no cuenta.
  */
 export function validate(deck, { byId, owned = () => 0, now = new Date() }) {
   const issues = [];
+  let gaps = 0; // avisos de lo que falta por completar (no hacen ilegal el mazo)
+  const gap = (text) => { issues.push(text); gaps += 1; };
   const legend = byId.get(deck.legend);
   const champion = byId.get(deck.champion);
   const mainCount = sum(deck.main) + (champion ? 1 : 0);
   const runeCount = sum(deck.runes);
 
-  if (!legend) issues.push('Elige una Leyenda.');
-  if (!champion) issues.push('Elige el Campeón (una unidad Campeón de tu Leyenda).');
+  if (!legend) gap('Elige una Leyenda.');
+  if (!champion) gap('Elige el Campeón (una unidad Campeón de tu Leyenda).');
   else if (legend && !ofChampion(champion, legend)) issues.push(`El Campeón debe ser de ${champTag(legend)}.`);
-  if (mainCount < MAIN_SIZE) issues.push(`Mazo principal: ${mainCount}/${MAIN_SIZE} (faltan ${MAIN_SIZE - mainCount}).`);
-  if (runeCount !== RUNES) issues.push(`Runas: ${runeCount}/${RUNES}.`);
-  if (deck.battlefields.length !== BATTLEFIELDS) issues.push(`Campos de batalla: ${deck.battlefields.length}/${BATTLEFIELDS}.`);
+  if (mainCount < MAIN_SIZE) gap(`Mazo principal: ${mainCount}/${MAIN_SIZE} (faltan ${MAIN_SIZE - mainCount}).`);
+  if (runeCount !== RUNES) (runeCount < RUNES ? gap : (t) => issues.push(t))(`Runas: ${runeCount}/${RUNES}.`);
+  if (deck.battlefields.length !== BATTLEFIELDS) (deck.battlefields.length < BATTLEFIELDS ? gap : (t) => issues.push(t))(`Campos de batalla: ${deck.battlefields.length}/${BATTLEFIELDS}.`);
 
   const bfNames = deck.battlefields.map((id) => baseName(byId.get(id)));
   if (new Set(bfNames).size !== bfNames.length) issues.push('Los Campos de batalla deben tener nombres distintos.');
@@ -124,7 +128,7 @@ export function validate(deck, { byId, owned = () => 0, now = new Date() }) {
     const lack = n - owned(id);
     if (lack > 0) missing.push([byId.get(id), lack]);
   }
-  return { issues, missing, mainCount, runeCount, sideCount, banned, soon, warnings };
+  return { issues, missing, mainCount, runeCount, sideCount, banned, soon, warnings, legal: issues.length === gaps };
 }
 
 /** Lista del mazo en texto (la que se copia, se descarga y se vuelve a importar). */
@@ -152,7 +156,7 @@ const isComplete = (deck, v) => !!deck.legend && !!deck.champion && v.mainCount 
 /**
  * Cuánto tienes de un mazo: el «¿Cuánto me falta?», contando cada copia (sideboard incluido).
  * price(id): lo que cuesta una copia, o null si no tiene precio.
- * Devuelve { total, have, pct, missing: [[carta, n]], count, cost, banned, complete }. pct se redondea
+ * Devuelve { total, have, pct, missing: [[carta, n]], count, cost, banned, complete, legal }. pct se redondea
  * hacia abajo: solo es 100 si no falta nada.
  */
 export function deckProgress(deck, { byId, owned = () => 0, price = () => null, now = new Date() }) {
@@ -162,13 +166,15 @@ export function deckProgress(deck, { byId, owned = () => 0, price = () => null, 
   return {
     total, have: total - count, pct: total ? Math.floor((100 * (total - count)) / total) : 0,
     missing: v.missing, count, cost: v.missing.reduce((a, [c, n]) => a + (price(c.id) ?? 0) * n, 0),
-    banned: v.banned, complete: isComplete(deck, v),
+    banned: v.banned, complete: isComplete(deck, v), legal: v.legal,
   };
 }
 
 /**
  * El mejor mazo de cada Leyenda entre los que conoces (tuyos y de otros): el que más tienes y, si
  * empatan, el más barato de completar. Solo cuentan los mazos completos y con cartas que existen aquí.
+ * Los de otros (amigos, comunidad, torneos) solo si son legales: no se recomienda montar un mazo ilegal.
+ * Los tuyos salen aunque no lo sean (los has hecho tú y puede que los uses igual).
  * entries: [{ deck, owner }] (owner: null si es tuyo).
  * Devuelve [{ legend, deck, owner, progress, others }] de más a menos completo; others: cuántos mazos más
  * había de esa Leyenda.
@@ -179,7 +185,7 @@ export function bestDeckPerLegend(entries, { byId, owned, price, now }) {
     const legend = byId.get(entry.deck.legend);
     if (!legend || !Object.keys(usage(entry.deck)).every((id) => byId.has(id))) continue;
     const progress = deckProgress(entry.deck, { byId, owned, price, now });
-    if (!progress.complete) continue;
+    if (!progress.complete || (entry.owner && !progress.legal)) continue;
     const key = legendKey(legend);
     const cur = best.get(key);
     if (!cur) { best.set(key, { legend, ...entry, progress, others: 0 }); continue; }

@@ -851,7 +851,7 @@ export function openBuildable() {
         el('span', { class: 'grow' },
           el('span', { class: 'build-title' },
             el('strong', { text: champTag(r.legend) ?? key }),
-            p.banned.length > 0 && el('span', { class: 'illegal-tag', title: `Lleva cartas baneadas: ${p.banned.map((c) => c.name).join(', ')}`, text: 'No legal' })),
+            !p.legal && el('span', { class: 'illegal-tag', title: p.banned.length ? `Lleva cartas baneadas: ${p.banned.map((c) => c.name).join(', ')}` : 'No cumple las reglas de construcción', text: 'No legal' })),
           el('span', { class: 'muted small build-source', text: `${r.legend.domain.map((d) => DOMAIN_ES[d] || d).join(' / ')} · ${sourceText(r)}` }),
           el('span', { class: 'rate-bar' }, el('span', { style: `width:${p.pct}%` })),
           el('span', { class: `small ${p.count ? '' : 'ok'}`, text: p.count
@@ -877,7 +877,7 @@ export function openBuildable() {
     const best = bestDeckPerLegend(entries, { byId: ctx.byId, owned, price: (id) => unitPrice(id) });
     const known = new Set(best.map((r) => legendKey(r.legend)));
     // Fuera los que ya puedes montar enteros y son legales: no hay nada que conseguir.
-    const ready = best.filter((r) => !r.progress.count && !r.progress.banned.length);
+    const ready = best.filter((r) => !r.progress.count && r.progress.legal);
     const rows = best.filter((r) => !ready.includes(r));
     // Sin mazo conocido: solo las Leyendas de las que tienes la Leyenda o su Campeón (primero las dos).
     const both = (r) => (r.hasLegend && r.hasChamp ? 1 : 0);
@@ -892,7 +892,7 @@ export function openBuildable() {
       el('div', { class: 'dialog-head' },
         el('h2', { text: '¿Qué mazos puedo montar?' }),
         el('button', { class: 'icon-btn', title: 'Cerrar', 'aria-label': 'Cerrar', onclick: () => dlg.close() }, '✕')),
-      el('p', { class: 'muted small', text: 'De cada Leyenda, el mazo completo (tuyo, de la gente que sigues, compartido o de un torneo reciente) del que más cartas tienes, y lo que costaría lo que falta en Cardmarket.' }),
+      el('p', { class: 'muted small', text: 'De cada Leyenda, el mazo completo (tuyo, de la gente que sigues, compartido o de un torneo reciente) del que más cartas tienes, y lo que costaría lo que falta en Cardmarket. De otros jugadores y torneos solo salen mazos legales; los tuyos salen siempre.' }),
       note && el('p', { class: 'small build-note', text: note }),
       ready.length > 0 && el('p', { class: 'small ok', text: `✓ Ya puedes montar entero y legal el mazo de ${ready.length === 1 ? 'una Leyenda' : `${ready.length} Leyendas`} (${ready.map((r) => champTag(r.legend) ?? legendKey(r.legend)).join(', ')}): no sale en la lista.` }),
       rows.length
