@@ -29,6 +29,7 @@ import math
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -96,9 +97,22 @@ PROMO_COLLECTIONS = {
 }
 
 
-def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=90) as resp:
-        return resp.read()
+def get(url, attempts=3):
+    """Descarga una URL. Si tarda demasiado o el servidor falla (5xx, 429), lo vuelve a intentar: una
+    petición lenta de madrugada (p. ej. Riftcodex el 21/12/2026) no debe parar toda la actualización.
+    Un 404 u otro error 4xx no se repite: no va a cambiar."""
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=90) as resp:
+                return resp.read()
+        except urllib.error.HTTPError as exc:
+            if attempt == attempts or (400 <= exc.code < 500 and exc.code != 429):
+                raise
+        except (OSError, TimeoutError):  # tiempo agotado, conexión cortada… (URLError es un OSError)
+            if attempt == attempts:
+                raise
+        time.sleep(10 * attempt)
+    return None
 
 
 def get_json(url):
