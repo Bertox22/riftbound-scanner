@@ -51,7 +51,14 @@ jobs:
       - name: Descargar cartas y erratas
         run: |
           echo "IMAGES_BEFORE=$(ls cache/images 2>/dev/null | wc -l)" >> "$GITHUB_ENV"
-          python tools/fetch_cards.py --strict
+          # Las fuentes a veces fallan un rato de madrugada: hasta 3 intentos, con 10 minutos entre ellos.
+          # Con --strict, un intento fallido no guarda cartas, así que repetirlo es seguro.
+          for attempt in 1 2 3; do
+            python tools/fetch_cards.py --strict && break
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            echo "::warning::Falló el intento $attempt de descargar cartas; se reintenta en 10 minutos."
+            sleep 600
+          done
           echo "IMAGES_AFTER=$(ls cache/images | wc -l)" >> "$GITHUB_ENV"
 
       - name: Guardar imágenes descargadas
